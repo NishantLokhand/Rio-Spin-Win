@@ -114,14 +114,17 @@ export default function Reports({ data, filters, setFilters }) {
   return (
     <div className="s-page">
       <FilterBar data={data} filters={filters} setFilters={setFilters}
-        userPerformance={userDaily} userType={userType} setUserType={setUserType} userPeople={people.data || []} />
+        userPerformance={userDaily} userType={userType} setUserType={setUserType} userPeople={people.data || []}
+        deferDateChanges />
       <div className="pad row-actions"><ZeroSpinDownload users={data.promoters} dates={filters} userType={userType} userId={filters.promoter_id} /><LessThanTenSpins dates={filters} /><SpinHistory filters={filters} userType={userType} /><V7ExpiryReport /><V8SpeakerReport /></div>
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
       <Panel title={TABS.find((t) => t.key === tab).label}
-             actions={totals
+             actions={!rep.loading && totals
                ? <span className="muted">Total: {userDaily && `${fmt.num(promoterCount)} users · `}{fmt.num(totals.spins)} spins · {fmt.num(totals.units)} units · {fmt.inr(totals.cost)} · avg {fmt.inr2(totals.spins ? totals.cost / totals.spins : 0)}</span>
-               : prizeTotals && <span className="muted">Total: {fmt.num(prizeTotals.spins)} spins · {fmt.inr(prizeTotals.cost)} giveaway cost · avg {fmt.inr2(prizeTotals.avg)} / spin</span>}>
-        {!rep.data ? <Loading state={rep} /> : (
+               : !rep.loading && prizeTotals && <span className="muted">Total: {fmt.num(prizeTotals.spins)} spins · {fmt.inr(prizeTotals.cost)} giveaway cost · avg {fmt.inr2(prizeTotals.avg)} / spin</span>}>
+        {rep.loading ? <div className="s-loading" role="status" aria-live="polite">
+          Generating {TABS.find((t) => t.key === tab).label} for {reportPeriod(filters)}. Please wait…
+        </div> : !rep.data ? <Loading state={rep} /> : (
           <>
             <p className="muted pad">Report period: <strong>{reportPeriod(filters)}</strong></p>
             {tab === 'date' && <p className="muted pad">One row per user per date, including zero-spin users. No-activity locations come from the user profile; no visits are invented. Campaign, Territory, TSE, Outlet, Distributor and SKU filters show recorded activity only. Spin times are in India time for the entire business day; activity span includes gaps and is shown to whole minutes. Snack used percentages are current stock usage, not historical daily usage.</p>}
