@@ -1,7 +1,18 @@
 import React, { useEffect, useState } from 'react';
 import Confetti from './Confetti.jsx';
 import { rpc, friendly } from '../lib/api.js';
+import { supabase } from '../lib/supabase.js';
 import { sound } from '../lib/sound.js';
+
+const formatIstTimestamp = (value) => {
+  if (!value) return '';
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).format(date);
+};
 
 const DEFAULTS = {
   standard: { title: 'YOU WON! 🎉', sub: 'SNACK TIME!', icon: '🍿' },
@@ -43,9 +54,19 @@ export default function WinScreen({ spin, spinNo = 1, spinsAllowed = 1, handedOv
     setBusy(true);
     try {
       const res = await rpc('confirm_handover', { p_spin_id: spin.spin_id }, { retries: 4 });
-      onHandedOver(res);
+      // Read the handover timestamp written by Postgres. Never use the phone clock
+      // for a screenshot that may be used to verify when the prize was given.
+      let handedOverAt = null;
+      try {
+        const { data } = await supabase.from('spins').select('handed_over_at').eq('id', spin.spin_id).maybeSingle();
+        handedOverAt = data?.handed_over_at || null;
+      } catch { /* The successful handover still completes if the follow-up read is unavailable. */ }
+      onHandedOver({ ...res, handed_over_at: handedOverAt });
     } catch (e) { say(friendly(e), 'err'); setBusy(false); }
   }
+
+  const spinTimestamp = formatIstTimestamp(spin.created_at);
+  const handoverTimestamp = formatIstTimestamp(spin.handed_over_at);
 
   return (
     <div className={`win-screen tier-${p.tier}`}>
@@ -64,9 +85,13 @@ export default function WinScreen({ spin, spinNo = 1, spinsAllowed = 1, handedOv
 
       <div className="handover">
         {spinsAllowed > 1 && <div className="spin-progress">SPIN {spinNo} OF {spinsAllowed}</div>}
-        <div className="handover-label">PRIZE TO BE GIVEN</div>
+        <div className="handover-label">{handedOver ? 'PRIZE HANDED OVER' : 'PRIZE TO BE GIVEN'}</div>
         <div className="handover-prize">{p.name}</div>
         <div className="handover-code">Spin ID {spin.spin_code}</div>
+        {spinTimestamp && <div className="spin-audit-time"><b>SPIN RECORDED (IST)</b><br />{spinTimestamp}</div>}
+        {handedOver && <div className="spin-audit-time handover-audit-time">
+          <b>PRIZE HANDED OVER (IST)</b><br />{handoverTimestamp || 'Timestamp unavailable — verify using the Spin ID'}
+        </div>}
         {handedOver ? (spinNo < spinsAllowed ? <button className="btn-handover" onClick={onNextSpin}>NEXT SPIN · {spinNo + 1} OF {spinsAllowed}</button> : <div className="handover-actions">
           <button className="btn-handover" onClick={onStartNewSale}>START NEW SALE</button>
           <button className="btn-secondary" onClick={onBackHome}>BACK TO HOME</button>

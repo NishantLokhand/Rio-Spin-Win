@@ -160,6 +160,10 @@
 .handover-label { font-size: 12px; font-weight: 800; letter-spacing: 1px; color: #7a6b99; }
 .handover-prize { font-family: var(--display); font-size: 22px; color: var(--purple); }
 .handover-code { font-size: 12px; color: #888; }
+.spin-audit-time { color: #514528; font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; }
+.spin-audit-time b { color: #665583; font-size: 10px; letter-spacing: .06em; }
+.handover-audit-time { color: #245B3A; }
+.handover-audit-time b { color: #13753D; }
 .btn-handover { border: 0; border-radius: 16px; padding: 18px; font-weight: 900; font-size: 20px; background: var(--green); color: var(--ink); box-shadow: 0 6px 0 #16904a; }
 .btn-handover:disabled { opacity: .6; }
 

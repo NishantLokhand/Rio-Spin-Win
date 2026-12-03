@@ -159,6 +159,7 @@ export default function PromoterApp({ profile, onLogout }) {
   }
 
   async function handedOver(res) {
+    if (res?.handed_over_at) setSpin((current) => current ? { ...current, handed_over_at: res.handed_over_at } : current);
     const next = { ...flight, stage: 'handover_done' };
     setInflight(uid, next); setFlight(next);
     if (res?.low_stock) say(`LOW STOCK: ${res.prize_short_name} — only ${res.prize_left} left`, 'warn');
