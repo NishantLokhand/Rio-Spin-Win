@@ -27,7 +27,9 @@ export default function V8Control({ campaignId, isAdmin }) {
         <b>Version 8 {status.effective ? 'Active' : status.enabled ? 'Enabled (outside date window)' : 'Disabled'}</b>
       </label>
       <p>{status.selected_users} selected users · {status.speakers_awarded_today} speakers awarded today.</p>
-      <p>One speaker on each selected user's daily spin {status.speaker_spin_number ?? 10}, when available. While the statewide Uttar Pradesh and Maharashtra rule is active, selected users in those states use spin 8; selected users elsewhere stay on spin {status.speaker_spin_number ?? 10}. Maximum one per day; no repeat at later spins.</p>
+      <p>{status.statewide_mix_effective
+        ? `The active Uttar Pradesh/Maharashtra rule replaces the fixed Version 8 speaker spin for covered users: speakers are a stock-gated 10% prize in their regional mix. Thane/Mumbai users need Rio Dare Card stock to use the cards mix; users without card stock use the no-card mix. Card-stock users elsewhere in these states keep the current statewide rule; users outside these states keep the existing daily spin ${status.speaker_spin_number ?? 10} speaker rule.`
+        : `Selected Version 8 users receive one stock-gated speaker on daily spin ${status.speaker_spin_number ?? 10}.`}</p>
       <p>Turn off to roll back to ordinary prizes. Previous speaker wins and inventory records are retained.</p>
     </>}
     {error && <div className="s-err">{error}</div>}

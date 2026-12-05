@@ -23,20 +23,24 @@ export default function WeekendMarketControl({ campaignId, isAdmin }) {
     setError('');
     setMessage('');
     if (!DEMO && campaignId) {
-      // Fail closed if the old backend is still returning Thane/Mumbai-only status.
-      // This avoids showing a statewide rule before the database migration is applied.
+      // Do not show stale prize percentages if the corresponding SQL migration
+      // has not been installed yet.
       rpc('get_prize_weekend_market_status', { p_campaign: campaignId })
         .then((result) => {
           if (!current) return;
           if (!Array.isArray(result?.states)) {
             setStatus(null);
-            setError('The statewide rule migration is not installed in the database yet. Apply the supplied SQL migration, then refresh this page.');
+            setError('The statewide prize status is unavailable. Refresh the page or check the database migration.');
+          } else if (result?.mix_version !== 2) {
+            // Keep the existing End control available during a rolling deploy.
+            setStatus({ ...result, mix_version: 1 });
+            setError('The new prize mix SQL is not installed yet. The previous rule remains in effect; you can still end it here.');
           } else setStatus(result);
         })
         .catch((err) => {
           if (!current) return;
           if (/could not find the function|does not exist/i.test(err.message || '')) {
-            setError('The statewide rule migration is not installed in the database yet. Apply the supplied SQL migration, then refresh this page.');
+            setError('The statewide prize status is unavailable. Refresh the page or check the database migration.');
           } else setError(friendly(err));
         });
     }
@@ -81,19 +85,27 @@ export default function WeekendMarketControl({ campaignId, isAdmin }) {
           {' · '}<b>States:</b> Uttar Pradesh and Maharashtra
           {' · '}<b>Ends:</b> {status.ends_at ? formatIst(status.ends_at) : 'When ended by an admin'}
         </p>
+        {status.mix_version === 2 ? <>
         <p style={{ margin: '0 0 8px' }}>
-          Ordinary prizes: <b>50% ₹5 snacks, 20% ₹10 snacks, 30% sunglasses</b> when sunglasses are in stock;
-          without sunglasses stock, the existing <b>75% / 25%</b> snack fallback applies. The 50/20/30 balancing is shared across eligible spins in both states when sunglasses are in stock.
+          Mapped UP/Maharashtra users with no available Rio Dare Card stock use: <b>40% sunglasses, 30% ₹5 snacks, 20% ₹10 snacks, 10% speakers</b>.
+          Rio Dare Cards are not part of this mix.
         </p>
         <p style={{ margin: '0 0 8px' }}>
-          While the regular Version 8 switch is enabled, existing Version 8 selected users in these states get one speaker on daily spin 8 when available.
-          The speaker is a separate Version 8 award, outside the 50/20/30 ordinary-prize mix. That spin uses the speaker instead of an ordinary prize; no later speaker is scheduled that day.
-          Other selected users outside these states keep the existing spin-10 rule. Completed spins and stock movements are retained when this rule ends.
+          Maharashtra users in Thane/Mumbai with available Rio Dare Card stock use: <b>30% sunglasses, 30% Rio Dare Cards, 15% ₹5 snacks, 15% ₹10 snacks, 10% speakers</b>.
+          Thane/Mumbai users without available card stock use the first mix. Card-stock users elsewhere in UP/Maharashtra stay on the current statewide rule. These new mixes replace the fixed Version 8 speaker spin for covered users, whether or not they are selected for Version 8.
         </p>
+        <p style={{ margin: '0 0 8px' }}>
+          Each prize is inventory-gated. If a prize is unavailable, its share is redistributed proportionally among the available prizes for that draw. Allocation is balanced separately for each group and stock profile; percentages describe the group over time, not a guarantee on each user’s next spin.
+          Users outside these two groups retain their current rules. Ending this rule restores the prior V6/V7/V8 paths for future draws; completed spins and stock movements remain recorded.
+        </p>
+        </> : <p style={{ margin: '0 0 8px' }}>
+          The database is still using the previous statewide mix: <b>30% sunglasses, 50% ₹5 snacks, 20% ₹10 snacks</b>, with the previous fixed Version 8 speaker spin. Apply the new SQL migration before expecting the updated mixes.
+        </p>}
         {status.starts_at && <p style={{ margin: '0 0 8px' }}><b>Started:</b> {formatIst(status.starts_at)}</p>}
         <p style={{ margin: '0 0 8px' }}>
-          {status.state_users ?? 0} active users in these states · {status.v8_selected_state_users ?? 0} selected Version 8 users ·
-          {' '}{status.speakers_awarded_today ?? 0} Version 8 speakers awarded today.
+          {status.state_users ?? status.market_users ?? 0} active users in these states{status.mix_version === 2 && <> · {status.state_without_cards_users ?? 0} on the statewide no-card mix ·
+          {' '}{status.thane_mumbai_cards_users ?? 0} Thane/Mumbai users with card stock · {status.other_state_card_users ?? 0} card-stock users elsewhere on current rules ·
+          {' '}{status.speakers_awarded_today ?? 0} speakers awarded through the new mixes today.</>}
         </p>
         {Number(status.v8_selected_other_or_unmapped_users) > 0 && <p className="muted" style={{ margin: '0 0 8px' }}>
           {status.v8_selected_other_or_unmapped_users} active selected Version 8 users have no supported state recorded or are outside these states; they keep the existing spin-10 schedule. Check their profile state if any should be included.
@@ -102,7 +114,7 @@ export default function WeekendMarketControl({ campaignId, isAdmin }) {
           <button type="button" className="s-btn danger" disabled={busy} onClick={() => setEnabled(false)}>
             {busy ? 'Ending rule…' : 'End statewide rule now'}
           </button>
-        ) : isAdmin ? (
+        ) : isAdmin && status.mix_version === 2 ? (
           <button type="button" className="s-btn" disabled={busy || !status} onClick={() => setEnabled(true)}>
             {busy ? 'Starting rule…' : 'Start statewide rule now'}
           </button>
