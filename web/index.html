@@ -2,15 +2,47 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1B0B3A" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#160d2b" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>RIO SPIN &amp; WIN — Temporarily Unavailable</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <title>RIO SPIN & WIN</title>
+    <style>
+      :root { color-scheme: dark; font-family: Arial, Helvetica, sans-serif; background: #100b1d; color: #fff8e8; }
+      * { box-sizing: border-box; }
+      body { min-height: 100vh; margin: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(ellipse at 50% 0%, #352044 0%, #181126 46%, #100b1d 78%); }
+      main { width: min(100%, 560px); padding: clamp(28px, 7vw, 52px); border: 1px solid #73551e; border-radius: 22px; background: rgba(30, 23, 38, .96); box-shadow: 0 24px 80px #0008; text-align: center; }
+      .brand { margin: 0; color: #f5bd45; font-size: 14px; font-weight: 800; letter-spacing: .14em; }
+      .presented { margin: 8px 0 34px; color: #c5b9d1; font-size: 12px; letter-spacing: .12em; }
+      .icon { width: 58px; height: 58px; display: grid; place-items: center; margin: 0 auto 22px; border: 1px solid #9b7123; border-radius: 50%; color: #f5bd45; font-size: 27px; }
+      h1 { margin: 0 0 16px; font-size: clamp(27px, 6vw, 38px); line-height: 1.12; }
+      .message { margin: 0 auto; max-width: 420px; color: #e0d9e8; font-size: 16px; line-height: 1.65; }
+      .notice { margin: 26px 0 0; padding: 14px 16px; border-radius: 12px; background: #332819; color: #f5d28c; font-size: 14px; line-height: 1.55; }
+      .footer { margin: 30px 0 0; color: #a89caf; font-size: 12px; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <main>
+      <p class="brand">RIO SPIN &amp; WIN</p>
+      <p class="presented">PRESENTED BY GOOD DROP WINE CELLARS</p>
+      <div class="icon" aria-hidden="true">!</div>
+      <h1>We’ll be back soon</h1>
+      <p class="message">The site is temporarily unavailable while we restore service. Please don’t try to log in or spin right now.</p>
+      <p class="notice"><strong>Please wait and check back later.</strong><br />Repeated refreshes won’t bring the service back sooner.</p>
+      <p class="footer">Your team is working to restore access.</p>
+    </main>
+    <script>
+      // Stop this browser from reopening a stale cached app shell during maintenance.
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistrations()
+          .then(registrations => Promise.all(registrations.map(registration => registration.unregister())))
+          .catch(() => {});
+      }
+      if ('caches' in window) {
+        caches.keys()
+          .then(keys => Promise.all(keys.map(key => caches.delete(key))))
+          .catch(() => {});
+      }
+    </script>
   </body>
 </html>
