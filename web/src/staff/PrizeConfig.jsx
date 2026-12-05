@@ -107,7 +107,7 @@ export default function PrizeConfig({ data }) {
         p_notes: notes || null,
       });
       const allocationNote = c?.code === 'RSW-2026'
-        ? ' The 70/24/6 mix applies across campaign spins where the promoter has sunglasses in stock; no-stock spins use 75/25 snacks.'
+        ? ' This saved distribution is the campaign default. The statewide UP/Maharashtra rule shown above takes precedence for its covered users; other users continue to use their applicable existing rules.'
         : ' Continuous cumulative allocation will maintain this distribution across campaign spins.';
       setMsg({ ok: true, text: `Saved as version ${res.version}.${allocationNote}` });
       setNotes(''); hist.reload();
@@ -128,19 +128,16 @@ export default function PrizeConfig({ data }) {
         </select>
       </div></div>
 
-      <Panel title={`Prize Distribution & Target Percentages — ${stateName(stateId)}`}>
+      <Panel title={`Campaign Default Distribution & Target Percentages — ${stateName(stateId)}`}>
         <div className="s-form">
           {c?.code === 'RSW-2026' && <V7Control campaignId={campaign} isAdmin={data.profile.role === 'admin'} />}
           {c?.code === 'RSW-2026' && <V8Control campaignId={campaign} isAdmin={data.profile.role === 'admin'} />}
           {c?.code === 'RSW-2026' && <WeekendMarketControl campaignId={campaign} isAdmin={data.profile.role === 'admin'} />}
           <p className="muted" style={{ margin: '0 0 12px' }}>
-            The system continuously allocates prizes using <b>Controlled Cumulative Random Allocation</b> across any spin volume (200, 500, 1000+ spins).
-            Percentages must sum to exactly 100%. Reference quantities correspond to the 200-spin benchmark.
+            The table below configures the <b>campaign-default allocation</b> for draws that are not covered by a special rule.
+            The statewide rule above shows the current UP and Maharashtra allocations and takes precedence for eligible users.
+            Percentages in this table must sum to exactly 100%; reference quantities correspond to the 200-spin benchmark.
           </p>
-          {c?.code === 'RSW-2026' && <p className="s-note" style={{ margin: '0 0 12px' }}>
-            For this campaign, the 70% ₹5 snack, 24% ₹10 snack, and 6% sunglasses mix is measured across all promoters’ spins where sunglasses are in stock.
-            If sunglasses are out of stock for a promoter, that spin uses 75% ₹5 snacks and 25% ₹10 snacks. The expected cost shown here is for the sunglasses-eligible group.
-          </p>}
           <table className="mini cfg">
             <thead>
               <tr>
