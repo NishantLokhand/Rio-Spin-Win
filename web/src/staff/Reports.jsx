@@ -24,7 +24,8 @@ const COLS = {
     { key: 'giveaway_cost', label: 'Giveaway Cost', ...money }, { key: 'avg_cost', label: 'Average Giveaway Cost', align: 'r', fmt: fmt.inr2 },
   ],
   prize: [
-    { key: 'label', label: 'Prize' }, { key: 'quantity', label: 'Quantity Won', align: 'r', fmt: fmt.num },
+    { key: 'label', label: 'Prize' }, { key: 'rule_group_label', label: 'Distribution Rule' },
+    { key: 'quantity', label: 'Quantity Won', align: 'r', fmt: fmt.num },
     { key: 'unit_cost', label: 'Cost Per Prize', ...money }, { key: 'total_cost', label: 'Total Cost', ...money },
     { key: 'target_pct', label: 'Target Share', align: 'r', fmt: fmt.pct },
     { key: 'pct', label: 'Actual Share', align: 'r', fmt: fmt.pct },
@@ -52,7 +53,7 @@ function ReportOverview({ rows, tab, userDaily }) {
   const avg = spins ? cost / spins : 0;
   return (
     <div className="kpis report-overview" aria-label="Report summary">
-      <Kpi label={prize ? 'Prize types' : userDaily ? 'Users' : 'Rows'} value={fmt.num(prize ? rows.length : userDaily ? people : rows.length)} />
+      <Kpi label={prize ? 'Prize types' : userDaily ? 'Users' : 'Rows'} value={fmt.num(prize ? new Set(rows.map((r) => r.prize_code || r.label)).size : userDaily ? people : rows.length)} />
       <Kpi label="Spins" value={fmt.num(spins)} />
       {!prize && <Kpi label="Units sold" value={fmt.num(units)} />}
       <Kpi label="Giveaway cost" value={fmt.inr(cost)} />
@@ -87,6 +88,8 @@ export default function Reports({ data, filters, setFilters }) {
         Number(r.snack5 || 0) ? '₹5 Snack: ' + r.snack5 : '',
         Number(r.snack10 || 0) ? '₹10 Snack: ' + r.snack10 : '',
         Number(r.shades || 0) ? 'Rio Shades: ' + r.shades : '',
+        Number(r.riodare || 0) ? 'Rio Dare Cards: ' + r.riodare : '',
+        Number(r.speaker || 0) ? 'Speakers: ' + r.speaker : '',
         Number(r.other || 0) ? 'Other: ' + r.other : '',
       ].filter(Boolean).join(' · ')]))))
     : rpc('report_summary', { p_group: tab, p_filters: filters }), [tab, userType, JSON.stringify(filters)]);
@@ -99,10 +102,17 @@ export default function Reports({ data, filters, setFilters }) {
   const totals = rep.data && tab !== 'prize' ? rep.data.reduce((a, r) => ({
     spins: a.spins + Number(r.spins || 0), units: a.units + Number(r.units || 0), cost: a.cost + Number(r.giveaway_cost || 0),
   }), { spins: 0, units: 0, cost: 0 }) : null;
-  const prizeTotals = tab === 'prize' && rep.data?.length ? {
-    spins: Number(rep.data[0].total_spins || 0), cost: Number(rep.data[0].giveaway_cost || 0),
-    avg: Number(rep.data[0].avg_giveaway_cost || 0),
-  } : null;
+  const prizeTotals = tab === 'prize' && rep.data?.length ? (() => {
+    const groups = new Map();
+    for (const row of rep.data) {
+      if (!groups.has(row.rule_group_key)) groups.set(row.rule_group_key, {
+        spins: Number(row.total_spins || 0), cost: Number(row.giveaway_cost || 0),
+      });
+    }
+    const spins = [...groups.values()].reduce((n, group) => n + group.spins, 0);
+    const cost = [...groups.values()].reduce((n, group) => n + group.cost, 0);
+    return { spins, cost, avg: spins ? cost / spins : 0 };
+  })() : null;
   const reportRows = rep.data || [];
   const totalRow = reportTotal(reportRows, tab === 'prize');
   const promoterCount = new Set(reportRows.map((row) => row.key)).size;
@@ -131,8 +141,9 @@ export default function Reports({ data, filters, setFilters }) {
             {tab === 'user' && <p className="muted pad">Activity % uses calendar days from account creation within the selected period, through yesterday. Stock used % is current stock received minus current balance, divided by stock received; it includes other stock reductions. Blank percentages mean no usable stock baseline.</p>}
             {tab === 'user' && <p className="muted pad">Includes disabled accounts and zero-spin dates from account creation. Today is in progress. Dates without recorded activity use profile State/City/Area and have no visited outlets. Campaign, Territory, TSE, Outlet, Distributor or SKU filters show recorded activity only.</p>}
             {tab === 'user' && <p className="muted pad">First/last spin times are in India time and cover the user’s entire business day, even when outlet or SKU filters are selected. Activity span is last minus first, shown to whole minutes including gaps; it is not verified working time.</p>}
+            {tab === 'prize' && <p className="muted pad">Target shares are shown separately for each distribution rule. They are the rule’s full-stock percentages; when a prize is out of stock, its share is redistributed among available prizes, so actual percentages can differ.</p>}
             {tab === 'prize' && rep.data.length > 0 && (
-              <div className="pad"><BarList rows={rep.data} labelKey="label" valueKey="pct" format={fmt.pct} sub={(r) => `${fmt.num(r.quantity)} won`} /></div>
+              <div className="pad"><BarList rows={rep.data} labelKey="chart_label" valueKey="pct" format={fmt.pct} sub={(r) => `${fmt.num(r.quantity)} won`} /></div>
             )}
             <ReportOverview rows={reportRows} tab={tab} userDaily={userDaily} />
             <DataTable rows={reportRows} columns={cols} exportRows={exportRows} exportColumns={exportColumns}

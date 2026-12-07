@@ -3,7 +3,7 @@
 export function reportTotal(rows, prize = false) {
   const total = { label: 'TOTAL' };
   const keys = prize ? ['quantity', 'total_cost', 'handed_over', 'pending']
-    : ['sales', 'spins', 'units', 'giveaway_cost', 'prizes_given'];
+    : ['sales', 'spins', 'units', 'giveaway_cost'];
   for (const key of keys) total[key] = rows.reduce((sum, row) => sum + Number(row[key] || 0), 0);
   if (prize) total.unit_cost = total.quantity ? total.total_cost / total.quantity : 0;
   else total.avg_cost = total.spins ? total.giveaway_cost / total.spins : 0;
