@@ -13,6 +13,17 @@ const LEVELS = [
   { group: 'promoter', label: 'Promoter', filter: 'promoter_id' },
 ];
 
+const V9_ALLOCATION_RULES = [
+  {
+    label: 'UP & Maharashtra · no Rio Dare stock',
+    prizes: [['Rio Shades', '40%'], ['₹5 Snacks', '30%'], ['₹10 Snacks', '20%'], ['Speakers', '10%']],
+  },
+  {
+    label: 'Thane & Mumbai · Rio Dare stock',
+    prizes: [['Rio Shades', '30%'], ['Rio Dare Cards', '30%'], ['₹5 Snacks', '15%'], ['₹10 Snacks', '15%'], ['Speakers', '10%']],
+  },
+];
+
 export default function Dashboard({ data, filters, setFilters, go }) {
   const key = JSON.stringify(filters);
   const k = useAsync(() => rpc('dashboard_kpis', { p_filters: filters }), [key]);
@@ -72,7 +83,24 @@ export default function Dashboard({ data, filters, setFilters, go }) {
               </Panel>
             )}
             <Panel title="Prizes issued">
+              <p className="muted dashboard-prize-note">Actual awards in the selected filters; this total combines all rule versions.</p>
               <BarList rows={K.prizes} labelKey="short_name" valueKey="count" format={fmt.num} sub={(r) => fmt.inr(r.cost)} />
+              <div className="allocation-rules">
+                <div className="allocation-rules-title">Version 9 target percentages</div>
+                <div className="allocation-groups">
+                  {V9_ALLOCATION_RULES.map((rule) => (
+                    <section className="allocation-group" key={rule.label}>
+                      <h4>{rule.label}</h4>
+                      <div className="allocation-prizes">
+                        {rule.prizes.map(([prize, percentage]) => (
+                          <span key={prize}>{prize}<b>{percentage}</b></span>
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+                <p className="muted">Targets apply to the named eligible groups. Prizes without available stock are excluded and remaining weights rebalance. Card-stock users outside Thane/Mumbai and users outside these groups keep their existing rules. See Reports → Prize Usage for actual results by rule group.</p>
+              </div>
             </Panel>
           </div>
 
