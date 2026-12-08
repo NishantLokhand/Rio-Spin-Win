@@ -16,11 +16,11 @@ const LEVELS = [
 const V9_ALLOCATION_RULES = [
   {
     label: 'UP & Maharashtra · no Rio Dare stock',
-    prizes: [['Rio Shades', '40%'], ['₹5 Snacks', '30%'], ['₹10 Snacks', '20%'], ['Speakers', '10%']],
+    prizes: [['Rio Shades', '45%'], ['₹5 Snacks', '20%'], ['₹10 Snacks', '20%'], ['Speakers', '15%']],
   },
   {
     label: 'Thane & Mumbai · Rio Dare stock',
-    prizes: [['Rio Shades', '30%'], ['Rio Dare Cards', '30%'], ['₹5 Snacks', '15%'], ['₹10 Snacks', '15%'], ['Speakers', '10%']],
+    prizes: [['Rio Shades', '35%'], ['Rio Dare Cards', '30%'], ['₹5 Snacks', '5%'], ['₹10 Snacks', '15%'], ['Speakers', '15%']],
   },
 ];
 

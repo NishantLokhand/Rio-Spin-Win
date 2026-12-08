@@ -87,11 +87,11 @@ export default function WeekendMarketControl({ campaignId, isAdmin }) {
         </p>
         {status.mix_version === 2 ? <>
         <p style={{ margin: '0 0 8px' }}>
-          Mapped UP/Maharashtra users with no available Rio Dare Card stock use: <b>40% sunglasses, 30% ₹5 snacks, 20% ₹10 snacks, 10% speakers</b>.
+          Mapped UP/Maharashtra users with no available Rio Dare Card stock use: <b>45% sunglasses, 20% ₹5 snacks, 20% ₹10 snacks, 15% speakers</b>.
           Rio Dare Cards are not part of this mix.
         </p>
         <p style={{ margin: '0 0 8px' }}>
-          Maharashtra users in Thane/Mumbai with available Rio Dare Card stock use: <b>30% sunglasses, 30% Rio Dare Cards, 15% ₹5 snacks, 15% ₹10 snacks, 10% speakers</b>.
+          Maharashtra users in Thane/Mumbai with available Rio Dare Card stock use: <b>35% sunglasses, 30% Rio Dare Cards, 5% ₹5 snacks, 15% ₹10 snacks, 15% speakers</b>.
           Thane/Mumbai users without available card stock use the first mix. Card-stock users elsewhere in UP/Maharashtra stay on the current statewide rule. These new mixes replace the fixed Version 8 speaker spin for covered users, whether or not they are selected for Version 8.
         </p>
         <p style={{ margin: '0 0 8px' }}>
