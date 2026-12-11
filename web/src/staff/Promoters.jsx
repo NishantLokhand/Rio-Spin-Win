@@ -19,11 +19,12 @@ const inventoryLogExportColumns = [
 
 export default function Promoters({ data }) {
   const today = istToday();
-  const defaultMovementFrom = (() => {
-    const date = new Date(`${today}T12:00:00+05:30`);
-    date.setDate(date.getDate() - 29);
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
-  })();
+  const movementMonths = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(`${today.slice(0, 7)}-01T12:00:00+05:30`);
+    date.setMonth(date.getMonth() - index);
+    const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit' }).format(date);
+    return { key, label: new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' }).format(date) };
+  });
   const st = useAsync(async () => {
     const [promoters, users, inv, sessions, pending, activity, configItems, market] = await Promise.all([
       selectAll('promoters', '*'),
@@ -43,9 +44,7 @@ export default function Promoters({ data }) {
   const [stockExportBusy, setStockExportBusy] = useState(false);
   const [movementExportBusy, setMovementExportBusy] = useState(false);
   const [movementExportMessage, setMovementExportMessage] = useState('');
-  const [movementFrom, setMovementFrom] = useState(defaultMovementFrom);
-  const [movementTo, setMovementTo] = useState(today);
-  const [movementAllDates, setMovementAllDates] = useState(false);
+  const [movementMonth, setMovementMonth] = useState(movementMonths[0].key);
   const prizes = data.masters.prizes;
   const users = Object.fromEntries((st.data?.users || data.promoters).map((u) => [u.id, u]));
   const outlets = Object.fromEntries(data.outletsFull.map((o) => [o.id, o]));
@@ -113,21 +112,23 @@ export default function Promoters({ data }) {
     finally { setStockExportBusy(false); }
   }
 
-  async function downloadAllStockMovements() {
+  async function downloadStockMovements(month) {
     if (movementExportBusy) return;
+    const selectedMonth = movementMonths.find((item) => item.key === month);
+    if (!selectedMonth) return;
     setMovementExportBusy(true);
-    setMovementExportMessage(movementAllDates ? 'Loading all stock movement history…' : `Loading stock logs from ${movementFrom} to ${movementTo}…`);
+    setMovementExportMessage(`Loading ${selectedMonth.label} stock logs…`);
     try {
       const [movements, allUsers] = await Promise.all([
         selectAll(
           'inventory_movements',
           'id,promoter_id,prize_id,movement_type,qty,on_hand_after,spin_id,performed_by,reference,note,created_at',
           (q) => {
-            if (movementAllDates) return q.order('created_at', { ascending: true }).order('id', { ascending: true });
-            const endExclusive = new Date(`${movementTo}T00:00:00+05:30`);
-            endExclusive.setDate(endExclusive.getDate() + 1);
-            return q.gte('created_at', `${movementFrom}T00:00:00+05:30`)
-              .lt('created_at', endExclusive.toISOString())
+            const [year, monthNumber] = month.split('-').map(Number);
+            const start = new Date(Date.UTC(year, monthNumber - 1, 1) - (5.5 * 60 * 60 * 1000));
+            const end = new Date(Date.UTC(year, monthNumber, 1) - (5.5 * 60 * 60 * 1000));
+            return q.gte('created_at', start.toISOString())
+              .lt('created_at', end.toISOString())
               .order('created_at', { ascending: true }).order('id', { ascending: true });
           },
           500,
@@ -139,13 +140,11 @@ export default function Promoters({ data }) {
         marketForUser: st.data.market,
       });
       if (!exportRows.length) {
-        setMovementExportMessage('No stock movement records were found for accounts visible to you.');
+        setMovementExportMessage(`No stock movement records were found for ${selectedMonth.label}.`);
         return;
       }
-      await exportXLSX(exportRows, allStockMovementExportColumns, `all_stock_movement_logs_${today}`);
-      setMovementExportMessage(movementAllDates
-        ? `Downloaded ${fmt.num(exportRows.length)} stock movement records from all dates.`
-        : `Downloaded ${fmt.num(exportRows.length)} stock movement records from ${movementFrom} to ${movementTo}.`);
+      await exportXLSX(exportRows, allStockMovementExportColumns, `stock_movement_logs_${month}`);
+      setMovementExportMessage(`Downloaded ${fmt.num(exportRows.length)} stock movement records for ${selectedMonth.label}.`);
     } catch (error) {
       setMovementExportMessage(`Could not download stock movement logs: ${friendly(error)}`);
     } finally {
@@ -163,13 +162,11 @@ export default function Promoters({ data }) {
         <button className="s-btn sm" disabled={stockExportBusy || !stockExportRows.length} onClick={downloadAllStock}>
           {stockExportBusy ? 'Preparing stock Excel…' : 'Download all promoters’ stock'}
         </button>
-        <label className="muted"><input aria-label="All stock log dates" type="checkbox" checked={movementAllDates} onChange={(event) => setMovementAllDates(event.target.checked)} /> All dates</label>
-        {!movementAllDates && <>
-          <label className="muted">From <input aria-label="Stock logs from date" type="date" value={movementFrom} max={movementTo || today} onChange={(event) => setMovementFrom(event.target.value)} /></label>
-          <label className="muted">To <input aria-label="Stock logs to date" type="date" value={movementTo} min={movementFrom} max={today} onChange={(event) => setMovementTo(event.target.value)} /></label>
-        </>}
-        <button className="s-btn ghost sm" disabled={movementExportBusy || !movementFrom || !movementTo || movementFrom > movementTo} onClick={downloadAllStockMovements}>
-          {movementExportBusy ? 'Loading stock logs…' : 'Download stock logs'}
+        <select aria-label="Choose stock log month" value={movementMonth} disabled={movementExportBusy} onChange={(event) => setMovementMonth(event.target.value)}>
+          {movementMonths.map((month) => <option key={month.key} value={month.key}>{month.label}</option>)}
+        </select>
+        <button className="s-btn ghost sm" disabled={movementExportBusy} onClick={() => downloadStockMovements(movementMonth)}>
+          {movementExportBusy ? 'Loading month…' : `Download ${movementMonths.find((month) => month.key === movementMonth)?.label} logs`}
         </button>
         <button className="s-btn ghost sm" onClick={st.reload}>↻ Refresh</button></div>}>
         {movementExportMessage && <p className={movementExportMessage.startsWith('Could not') ? 's-err' : 'muted'} role="status">{movementExportMessage}</p>}
