@@ -1,10 +1,29 @@
 import React, { useMemo, useState } from 'react';
-import { supabase } from '../lib/supabase.js';
 import { rpc, selectAll, friendly } from '../lib/api.js';
+import { exportXLSX } from '../lib/exporter.js';
 import { istToday } from '../lib/store.js';
 import ZeroSpinDownload from './ZeroSpinDownload.jsx';
 import { loadReportMarketLookup } from '../lib/reportMarketData.js';
 import { useAsync, Panel, Loading, DataTable, Modal, Field, Badge, fmt } from './ui.jsx';
+
+const inventoryLogExportColumns = [
+  { key: 'movement_id', label: 'Movement ID' }, { key: 'promoter_name', label: 'Promoter' },
+  { key: 'market', label: 'Market' }, { key: 'date_time_ist', label: 'Date/time (IST)' },
+  { key: 'date_time_utc', label: 'Date/time (UTC)' }, { key: 'prize', label: 'Prize' },
+  { key: 'movement_type', label: 'Type' }, { key: 'qty', label: 'Qty' },
+  { key: 'on_hand_after', label: 'Stock after' }, { key: 'spin_id', label: 'Spin ID' },
+  { key: 'performed_by', label: 'Performed by (user ID)' }, { key: 'reference', label: 'Ref' },
+  { key: 'note', label: 'Note' },
+];
+
+function formatIstDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+  }).format(date);
+}
 
 export default function Promoters({ data }) {
   const today = istToday();
@@ -24,6 +43,7 @@ export default function Promoters({ data }) {
     return { promoters, users, inv, sessions, pending, activity, configItems, market };
   }, []);
   const [modal, setModal] = useState(null);
+  const [stockExportBusy, setStockExportBusy] = useState(false);
   const prizes = data.masters.prizes;
   const users = Object.fromEntries((st.data?.users || data.promoters).map((u) => [u.id, u]));
   const outlets = Object.fromEntries(data.outletsFull.map((o) => [o.id, o]));
@@ -47,6 +67,50 @@ export default function Promoters({ data }) {
     });
   }, [st.data, prizes, users, outlets]);
 
+  const stockExportColumns = useMemo(() => [
+    { key: 'promoter', label: 'Promoter' }, { key: 'promoter_code', label: 'User code' },
+    { key: 'login_id', label: 'Login ID' }, { key: 'type', label: 'Account type' },
+    { key: 'account_status', label: 'Account status' }, { key: 'market', label: 'Market' },
+    { key: 'current_outlet', label: 'Current outlet' }, { key: 'spins_today', label: 'Spins today' },
+    { key: 'giveaway_cost_today', label: 'Giveaway cost today' },
+    { key: 'pending_handovers', label: 'Pending handovers' },
+    ...prizes.flatMap((pr) => [
+      { key: `on_hand_${pr.id}`, label: `${pr.short_name} — on hand` },
+      { key: `reserved_${pr.id}`, label: `${pr.short_name} — reserved` },
+      { key: `available_${pr.id}`, label: `${pr.short_name} — available` },
+    ]),
+  ], [prizes]);
+
+  const stockExportRows = useMemo(() => {
+    if (!st.data) return [];
+    const inventory = new Map(st.data.inv.map((item) => [`${item.promoter_id}:${item.prize_id}`, item]));
+    return rows.map((r) => {
+      const user = users[r.id] || {};
+      const out = {
+        promoter: r.name, promoter_code: r.code, login_id: user.login_id || '', type: r.type,
+        account_status: user.is_active === false ? 'Disabled' : 'Active', market: r.market,
+        current_outlet: r.outlet || '', spins_today: r.spins, giveaway_cost_today: r.cost,
+        pending_handovers: r.pending.length,
+      };
+      for (const prize of prizes) {
+        const balance = inventory.get(`${r.id}:${prize.id}`);
+        const onHand = Number(balance?.on_hand || 0);
+        const reserved = Number(balance?.reserved || 0);
+        out[`on_hand_${prize.id}`] = onHand;
+        out[`reserved_${prize.id}`] = reserved;
+        out[`available_${prize.id}`] = Math.max(0, onHand - reserved);
+      }
+      return out;
+    });
+  }, [st.data, rows, users, prizes]);
+
+  async function downloadAllStock() {
+    if (stockExportBusy || !stockExportRows.length) return;
+    setStockExportBusy(true);
+    try { await exportXLSX(stockExportRows, stockExportColumns, `all_promoters_stock_${today}`); }
+    finally { setStockExportBusy(false); }
+  }
+
   if (!st.data) return <div className="s-page"><Loading state={st} /></div>;
   const defaultKit = Object.fromEntries(st.data.configItems.filter((c) => !c.prize_configs.state_id).map((c) => [c.prize_id, c.quantity]));
 
@@ -54,8 +118,11 @@ export default function Promoters({ data }) {
     <div className="s-page">
       <Panel title={`Promoters — today ${fmt.date(today)}`} actions={<div className="row-actions">
         <ZeroSpinDownload users={st.data.users} dates={{ date_from: today, date_to: today }} snapshot={st.data} />
+        <button className="s-btn sm" disabled={stockExportBusy || !stockExportRows.length} onClick={downloadAllStock}>
+          {stockExportBusy ? 'Preparing stock Excel…' : 'Download all promoters’ stock'}
+        </button>
         <button className="s-btn ghost sm" onClick={st.reload}>↻ Refresh</button></div>}>
-        <DataTable rows={rows} exportName="promoter_stock" columns={[
+        <DataTable rows={rows} exportName="promoter_stock" exportRows={stockExportRows} exportColumns={stockExportColumns} columns={[
           { key: 'name', label: 'Promoter', render: (r) => <><b>{r.name}</b><br /><small className="muted">{r.code} · {r.type}</small>{!r.active && <> <Badge tone="red">disabled</Badge></>}</> },
           { key: 'market', label: 'Market' },
           { key: 'outlet', label: 'Current outlet', fmt: (v) => v || <span className="muted">not started</span> },
@@ -135,19 +202,25 @@ function StockModal({ row, prizes, kit, role, onClose }) {
 
 function LogModal({ row, prizes, onClose }) {
   const log = useAsync(async () => {
-    const { data, error } = await supabase.from('inventory_movements').select('*').eq('promoter_id', row.id).order('created_at', { ascending: false }).limit(300);
-    if (error) throw error; return data;
+    return selectAll('inventory_movements', '*', (q) => q.eq('promoter_id', row.id)
+      .order('created_at', { ascending: false }).order('id', { ascending: false }));
   }, [row.id]);
   const pz = Object.fromEntries(prizes.map((p) => [p.id, p.short_name]));
   return (
     <Modal title={`Inventory movements — ${row.name}`} onClose={onClose} wide>
       {!log.data ? <Loading state={log} /> : (
-        <DataTable rows={log.data.map((m) => ({ ...m, market: row.market, prize: pz[m.prize_id] }))} exportName={`inventory_${row.code}`} maxHeight="60vh" columns={[
+        <>
+        <p className="muted">All {fmt.num(log.data.length)} inventory movements are loaded. CSV and Excel include the complete history and recorded movement details.</p>
+        <DataTable rows={log.data.map((m) => ({ ...m, market: row.market, prize: pz[m.prize_id] || m.prize_id || '', promoter_name: row.name }))}
+          exportRows={log.data.map((m) => ({ ...m, market: row.market, prize: pz[m.prize_id] || m.prize_id || '', promoter_name: row.name,
+            date_time_ist: formatIstDateTime(m.created_at), date_time_utc: m.created_at || '' }))}
+          exportColumns={inventoryLogExportColumns} exportName={`inventory_${row.code}`} maxHeight="60vh" columns={[
           { key: 'market', label: 'Market' },
           { key: 'created_at', label: 'Date/time', fmt: fmt.dt }, { key: 'prize', label: 'Prize' },
           { key: 'movement_type', label: 'Type' }, { key: 'qty', label: 'Qty', align: 'r' },
           { key: 'on_hand_after', label: 'Stock after', align: 'r' }, { key: 'reference', label: 'Ref' }, { key: 'note', label: 'Note' },
         ]} />
+        </>
       )}
     </Modal>
   );
