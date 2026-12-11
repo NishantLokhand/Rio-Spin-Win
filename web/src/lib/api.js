@@ -86,6 +86,15 @@ export async function selectAll(table, columns = '*', build = (q) => q, pageSize
   }
 }
 
+/** Select one bounded page, with caller-controlled ordering and range. */
+export async function selectPage(table, columns, build) {
+  let q = supabase.from(table).select(columns);
+  q = build(q);
+  const { data, error } = await q;
+  if (error) throw new ApiError(error.message, error.hint || error.message);
+  return data || [];
+}
+
 export function friendly(err) {
   if (!err) return '';
   if (err instanceof ApiError) return err.message;

@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { rpc, selectAll, friendly } from '../lib/api.js';
+import { rpc, selectAll, selectPage, friendly } from '../lib/api.js';
 import { exportXLSX } from '../lib/exporter.js';
 import { istToday } from '../lib/store.js';
 import ZeroSpinDownload from './ZeroSpinDownload.jsx';
@@ -119,22 +119,25 @@ export default function Promoters({ data }) {
     setMovementExportBusy(true);
     setMovementExportMessage(`Loading ${selectedMonth.label} stock logs…`);
     try {
-      const [movements, allUsers] = await Promise.all([
-        selectAll(
+      const [year, monthNumber] = month.split('-').map(Number);
+      const start = new Date(Date.UTC(year, monthNumber - 1, 1) - (5.5 * 60 * 60 * 1000));
+      const end = new Date(Date.UTC(year, monthNumber, 1) - (5.5 * 60 * 60 * 1000));
+      const pageSize = 2000;
+      const movements = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const page = await selectPage(
           'inventory_movements',
           'id,promoter_id,prize_id,movement_type,qty,on_hand_after,spin_id,performed_by,reference,note,created_at',
-          (q) => {
-            const [year, monthNumber] = month.split('-').map(Number);
-            const start = new Date(Date.UTC(year, monthNumber - 1, 1) - (5.5 * 60 * 60 * 1000));
-            const end = new Date(Date.UTC(year, monthNumber, 1) - (5.5 * 60 * 60 * 1000));
-            return q.gte('created_at', start.toISOString())
-              .lt('created_at', end.toISOString())
-              .order('created_at', { ascending: true }).order('id', { ascending: true });
-          },
-          500,
-        ),
-        selectAll('app_users', 'id,full_name,login_id,role,is_active'),
-      ]);
+          (q) => q.gte('created_at', start.toISOString()).lt('created_at', end.toISOString())
+            .order('created_at', { ascending: true }).order('id', { ascending: true })
+            .range(offset, offset + pageSize - 1),
+          pageSize,
+        );
+        movements.push(...page);
+        setMovementExportMessage(`Loaded ${fmt.num(movements.length)} ${selectedMonth.label} stock log rows…`);
+        if (page.length < pageSize) break;
+      }
+      const allUsers = await selectAll('app_users', 'id,full_name,login_id,role,is_active');
       const exportRows = buildAllStockMovementExportRows({
         movements, users: allUsers, promoters: st.data.promoters, prizes,
         marketForUser: st.data.market,
