@@ -4,8 +4,8 @@ import { allStockMovementExportColumns, buildAllStockMovementExportRows, formatI
 
 test('export retains every movement and resolves disabled promoters and actors', () => {
   const movements = [
-    { id: 'move-2', promoter_id: 'user-1', prize_id: 'prize-1', movement_type: 'award', qty: -1, on_hand_after: 9, spin_id: 'spin-2', performed_by: 'admin-1', reference: 'SPN-002', note: 'Handed over', created_at: '2026-01-01T00:00:00Z' },
     { id: 'move-1', promoter_id: 'user-2', prize_id: 'old-prize', movement_type: 'issue', qty: 5, on_hand_after: 5, spin_id: null, performed_by: null, reference: 'Kit #5', note: null, created_at: '2025-12-31T00:00:00Z' },
+    { id: 'move-2', promoter_id: 'user-1', prize_id: 'prize-1', movement_type: 'award', qty: -1, on_hand_after: 9, spin_id: 'spin-2', performed_by: 'admin-1', reference: 'SPN-002', note: 'Handed over', created_at: '2026-01-01T00:00:00Z' },
   ];
   const users = [
     { id: 'user-1', full_name: 'Former Promoter', login_id: '9000000001', role: 'promoter', is_active: false },

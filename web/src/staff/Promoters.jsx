@@ -111,7 +111,9 @@ export default function Promoters({ data }) {
     setMovementExportMessage('Loading the complete stock movement history…');
     try {
       const [movements, allUsers] = await Promise.all([
-        selectAll('inventory_movements', '*', (q) => q.order('created_at', { ascending: false }).order('id', { ascending: false })),
+        // Page on the indexed primary key; sorting the whole table by created_at
+        // on the database exceeded its statement timeout. Dates are sorted locally below.
+        selectAll('inventory_movements', '*', (q) => q.order('id', { ascending: true })),
         selectAll('app_users', 'id,full_name,login_id,role,is_active'),
       ]);
       const exportRows = buildAllStockMovementExportRows({

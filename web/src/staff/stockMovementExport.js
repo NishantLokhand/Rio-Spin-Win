@@ -33,7 +33,7 @@ export function buildAllStockMovementExportRows({ movements = [], users = [], pr
   const promotersById = new Map(promoters.map((promoter) => [promoter.user_id, promoter]));
   const prizesById = new Map(prizes.map((prize) => [prize.id, prize.short_name || prize.name]));
 
-  return movements.map((movement) => {
+  const rows = movements.map((movement) => {
     const promoter = usersById.get(movement.promoter_id);
     const promoterProfile = promotersById.get(movement.promoter_id);
     const actor = usersById.get(movement.performed_by);
@@ -57,5 +57,10 @@ export function buildAllStockMovementExportRows({ movements = [], users = [], pr
       reference: movement.reference || '',
       note: movement.note || '',
     };
+  });
+  return rows.sort((a, b) => {
+    const aTime = Date.parse(a.date_time_utc || '') || 0;
+    const bTime = Date.parse(b.date_time_utc || '') || 0;
+    return bTime - aTime || String(b.movement_id || '').localeCompare(String(a.movement_id || ''));
   });
 }
