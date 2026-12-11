@@ -5,6 +5,7 @@ import { istToday } from '../lib/store.js';
 import ZeroSpinDownload from './ZeroSpinDownload.jsx';
 import { loadReportMarketLookup } from '../lib/reportMarketData.js';
 import { useAsync, Panel, Loading, DataTable, Modal, Field, Badge, fmt } from './ui.jsx';
+import { allStockMovementExportColumns, buildAllStockMovementExportRows, formatIstDateTime } from './stockMovementExport.js';
 
 const inventoryLogExportColumns = [
   { key: 'movement_id', label: 'Movement ID' }, { key: 'promoter_name', label: 'Promoter' },
@@ -15,15 +16,6 @@ const inventoryLogExportColumns = [
   { key: 'performed_by', label: 'Performed by (user ID)' }, { key: 'reference', label: 'Ref' },
   { key: 'note', label: 'Note' },
 ];
-
-function formatIstDateTime(value) {
-  if (!value) return '';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? String(value) : new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
-  }).format(date);
-}
 
 export default function Promoters({ data }) {
   const today = istToday();
@@ -44,6 +36,8 @@ export default function Promoters({ data }) {
   }, []);
   const [modal, setModal] = useState(null);
   const [stockExportBusy, setStockExportBusy] = useState(false);
+  const [movementExportBusy, setMovementExportBusy] = useState(false);
+  const [movementExportMessage, setMovementExportMessage] = useState('');
   const prizes = data.masters.prizes;
   const users = Object.fromEntries((st.data?.users || data.promoters).map((u) => [u.id, u]));
   const outlets = Object.fromEntries(data.outletsFull.map((o) => [o.id, o]));
@@ -111,6 +105,32 @@ export default function Promoters({ data }) {
     finally { setStockExportBusy(false); }
   }
 
+  async function downloadAllStockMovements() {
+    if (movementExportBusy) return;
+    setMovementExportBusy(true);
+    setMovementExportMessage('Loading the complete stock movement history…');
+    try {
+      const [movements, allUsers] = await Promise.all([
+        selectAll('inventory_movements', '*', (q) => q.order('created_at', { ascending: false }).order('id', { ascending: false })),
+        selectAll('app_users', 'id,full_name,login_id,role,is_active'),
+      ]);
+      const exportRows = buildAllStockMovementExportRows({
+        movements, users: allUsers, promoters: st.data.promoters, prizes,
+        marketForUser: st.data.market,
+      });
+      if (!exportRows.length) {
+        setMovementExportMessage('No stock movement records were found for accounts visible to you.');
+        return;
+      }
+      await exportXLSX(exportRows, allStockMovementExportColumns, `all_stock_movement_logs_${today}`);
+      setMovementExportMessage(`Prepared ${fmt.num(exportRows.length)} stock movement records in one filterable workbook.`);
+    } catch (error) {
+      setMovementExportMessage(`Could not download stock movement logs: ${friendly(error)}`);
+    } finally {
+      setMovementExportBusy(false);
+    }
+  }
+
   if (!st.data) return <div className="s-page"><Loading state={st} /></div>;
   const defaultKit = Object.fromEntries(st.data.configItems.filter((c) => !c.prize_configs.state_id).map((c) => [c.prize_id, c.quantity]));
 
@@ -121,7 +141,11 @@ export default function Promoters({ data }) {
         <button className="s-btn sm" disabled={stockExportBusy || !stockExportRows.length} onClick={downloadAllStock}>
           {stockExportBusy ? 'Preparing stock Excel…' : 'Download all promoters’ stock'}
         </button>
+        <button className="s-btn ghost sm" disabled={movementExportBusy} onClick={downloadAllStockMovements}>
+          {movementExportBusy ? 'Loading all stock logs…' : 'Download all stock logs'}
+        </button>
         <button className="s-btn ghost sm" onClick={st.reload}>↻ Refresh</button></div>}>
+        {movementExportMessage && <p className={movementExportMessage.startsWith('Could not') ? 's-err' : 'muted'} role="status">{movementExportMessage}</p>}
         <DataTable rows={rows} exportName="promoter_stock" exportRows={stockExportRows} exportColumns={stockExportColumns} columns={[
           { key: 'name', label: 'Promoter', render: (r) => <><b>{r.name}</b><br /><small className="muted">{r.code} · {r.type}</small>{!r.active && <> <Badge tone="red">disabled</Badge></>}</> },
           { key: 'market', label: 'Market' },
