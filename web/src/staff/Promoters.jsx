@@ -19,6 +19,11 @@ const inventoryLogExportColumns = [
 
 export default function Promoters({ data }) {
   const today = istToday();
+  const defaultMovementFrom = (() => {
+    const date = new Date(`${today}T12:00:00+05:30`);
+    date.setDate(date.getDate() - 29);
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
+  })();
   const st = useAsync(async () => {
     const [promoters, users, inv, sessions, pending, activity, configItems, market] = await Promise.all([
       selectAll('promoters', '*'),
@@ -38,6 +43,9 @@ export default function Promoters({ data }) {
   const [stockExportBusy, setStockExportBusy] = useState(false);
   const [movementExportBusy, setMovementExportBusy] = useState(false);
   const [movementExportMessage, setMovementExportMessage] = useState('');
+  const [movementFrom, setMovementFrom] = useState(defaultMovementFrom);
+  const [movementTo, setMovementTo] = useState(today);
+  const [movementAllDates, setMovementAllDates] = useState(false);
   const prizes = data.masters.prizes;
   const users = Object.fromEntries((st.data?.users || data.promoters).map((u) => [u.id, u]));
   const outlets = Object.fromEntries(data.outletsFull.map((o) => [o.id, o]));
@@ -108,17 +116,21 @@ export default function Promoters({ data }) {
   async function downloadAllStockMovements() {
     if (movementExportBusy) return;
     setMovementExportBusy(true);
-    setMovementExportMessage('Loading the complete stock movement history…');
+    setMovementExportMessage(movementAllDates ? 'Loading all stock movement history…' : `Loading stock logs from ${movementFrom} to ${movementTo}…`);
     try {
       const [movements, allUsers] = await Promise.all([
-        // Keep each request small: the table's RLS visibility check can make
-        // large offset pages exceed Postgres' statement timeout. Dates are
-        // sorted locally after all pages have been collected.
         selectAll(
           'inventory_movements',
           'id,promoter_id,prize_id,movement_type,qty,on_hand_after,spin_id,performed_by,reference,note,created_at',
-          (q) => q.order('id', { ascending: true }),
-          100,
+          (q) => {
+            if (movementAllDates) return q.order('created_at', { ascending: true }).order('id', { ascending: true });
+            const endExclusive = new Date(`${movementTo}T00:00:00+05:30`);
+            endExclusive.setDate(endExclusive.getDate() + 1);
+            return q.gte('created_at', `${movementFrom}T00:00:00+05:30`)
+              .lt('created_at', endExclusive.toISOString())
+              .order('created_at', { ascending: true }).order('id', { ascending: true });
+          },
+          500,
         ),
         selectAll('app_users', 'id,full_name,login_id,role,is_active'),
       ]);
@@ -131,7 +143,9 @@ export default function Promoters({ data }) {
         return;
       }
       await exportXLSX(exportRows, allStockMovementExportColumns, `all_stock_movement_logs_${today}`);
-      setMovementExportMessage(`Prepared ${fmt.num(exportRows.length)} stock movement records in one filterable workbook.`);
+      setMovementExportMessage(movementAllDates
+        ? `Downloaded ${fmt.num(exportRows.length)} stock movement records from all dates.`
+        : `Downloaded ${fmt.num(exportRows.length)} stock movement records from ${movementFrom} to ${movementTo}.`);
     } catch (error) {
       setMovementExportMessage(`Could not download stock movement logs: ${friendly(error)}`);
     } finally {
@@ -149,8 +163,13 @@ export default function Promoters({ data }) {
         <button className="s-btn sm" disabled={stockExportBusy || !stockExportRows.length} onClick={downloadAllStock}>
           {stockExportBusy ? 'Preparing stock Excel…' : 'Download all promoters’ stock'}
         </button>
-        <button className="s-btn ghost sm" disabled={movementExportBusy} onClick={downloadAllStockMovements}>
-          {movementExportBusy ? 'Loading all stock logs…' : 'Download all stock logs'}
+        <label className="muted"><input aria-label="All stock log dates" type="checkbox" checked={movementAllDates} onChange={(event) => setMovementAllDates(event.target.checked)} /> All dates</label>
+        {!movementAllDates && <>
+          <label className="muted">From <input aria-label="Stock logs from date" type="date" value={movementFrom} max={movementTo || today} onChange={(event) => setMovementFrom(event.target.value)} /></label>
+          <label className="muted">To <input aria-label="Stock logs to date" type="date" value={movementTo} min={movementFrom} max={today} onChange={(event) => setMovementTo(event.target.value)} /></label>
+        </>}
+        <button className="s-btn ghost sm" disabled={movementExportBusy || !movementFrom || !movementTo || movementFrom > movementTo} onClick={downloadAllStockMovements}>
+          {movementExportBusy ? 'Loading stock logs…' : 'Download stock logs'}
         </button>
         <button className="s-btn ghost sm" onClick={st.reload}>↻ Refresh</button></div>}>
         {movementExportMessage && <p className={movementExportMessage.startsWith('Could not') ? 's-err' : 'muted'} role="status">{movementExportMessage}</p>}
