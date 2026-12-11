@@ -122,20 +122,25 @@ export default function Promoters({ data }) {
       const [year, monthNumber] = month.split('-').map(Number);
       const start = new Date(Date.UTC(year, monthNumber - 1, 1) - (5.5 * 60 * 60 * 1000));
       const end = new Date(Date.UTC(year, monthNumber, 1) - (5.5 * 60 * 60 * 1000));
-      const pageSize = 2000;
+      const pageSize = 1000;
       const movements = [];
-      for (let offset = 0; ; offset += pageSize) {
+      let lastMovement = null;
+      for (;;) {
         const page = await selectPage(
           'inventory_movements',
           'id,promoter_id,prize_id,movement_type,qty,on_hand_after,spin_id,performed_by,reference,note,created_at',
-          (q) => q.gte('created_at', start.toISOString()).lt('created_at', end.toISOString())
-            .order('created_at', { ascending: true }).order('id', { ascending: true })
-            .range(offset, offset + pageSize - 1),
-          pageSize,
+          (q) => {
+            let query = q.gte('created_at', start.toISOString()).lt('created_at', end.toISOString());
+            if (lastMovement) {
+              query = query.or(`created_at.gt.${lastMovement.created_at},and(created_at.eq.${lastMovement.created_at},id.gt.${lastMovement.id})`);
+            }
+            return query.order('created_at', { ascending: true }).order('id', { ascending: true }).limit(pageSize);
+          },
         );
         movements.push(...page);
         setMovementExportMessage(`Loaded ${fmt.num(movements.length)} ${selectedMonth.label} stock log rows…`);
         if (page.length < pageSize) break;
+        lastMovement = page[page.length - 1];
       }
       const allUsers = await selectAll('app_users', 'id,full_name,login_id,role,is_active');
       const exportRows = buildAllStockMovementExportRows({
