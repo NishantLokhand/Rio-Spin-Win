@@ -121,16 +121,16 @@ begin
 
     select sum(c.base_pct),sum(c.base_pct*c.unit_cost)/sum(c.base_pct),min(c.unit_cost)
       into v_base_total,v_expected,v_cheapest from _v10_candidates c;
-    update _v10_candidates set target_pct=base_pct*100/v_base_total;
+    update _v10_candidates set target_pct=base_pct*100/v_base_total where true;
     if v_expected > 78.75 and v_cheapest < 78.75 then
       v_keep:=(78.75-v_cheapest)/(v_expected-v_cheapest);
       update _v10_candidates c set target_pct=c.target_pct*v_keep+
-        case when c.unit_cost=v_cheapest then 100*(1-v_keep) else 0 end;
+        case when c.unit_cost=v_cheapest then 100*(1-v_keep) else 0 end where true;
     end if;
 
     select max((v_n::numeric*c.target_pct/100)-c.actual) into v_best from _v10_candidates c;
     update _v10_candidates c set deficit=(v_n::numeric*c.target_pct/100)-c.actual,
-      weight=c.target_pct*exp(greatest(-4.0,least(0.0,((v_n::numeric*c.target_pct/100)-c.actual-v_best)/0.75)));
+      weight=c.target_pct*exp(greatest(-4.0,least(0.0,((v_n::numeric*c.target_pct/100)-c.actual-v_best)/0.75))) where true;
     select sum(weight) into v_total_weight from _v10_candidates;
     if coalesce(v_total_weight,0)<=0 then raise exception 'OUT_OF_STOCK'; end if;
     v_random:=((('x'||encode(extensions.gen_random_bytes(6),'hex'))::bit(48)::bigint)::numeric/281474976710656)*v_total_weight;
