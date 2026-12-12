@@ -42,6 +42,8 @@ export default function Home({ profile, home, ctx, online, onStart, onChangeOutl
       {low.length > 0 && (
         <section className="alert-low">
           <b>LOW STOCK ALERT</b>
+          <div>Your prize stock is running low. Please contact your TSE/ASM as soon as possible.</div>
+          <div lang="hi">आपका पुरस्कार स्टॉक कम हो रहा है। कृपया जल्द से जल्द अपने TSE/ASM से संपर्क करें।</div>
           {low.map((s) => <div key={s.prize_id}>{s.short_name} — only {s.on_hand} remaining</div>)}
         </section>
       )}

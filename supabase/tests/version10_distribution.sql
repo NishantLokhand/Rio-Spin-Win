@@ -1,0 +1,122 @@
+-- Run against a disposable local database after applying the current schema
+-- and Version 10 migration. All inserted users, inventory, and allocation
+-- rows are rolled back at the end.
+begin;
+
+alter table public.spins add column if not exists distribution_version smallint;
+alter table public.spins add column if not exists distribution_mode text;
+alter table public.spins add column if not exists shade_eligible_at_draw boolean;
+
+insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+values
+  ('91000000-0000-0000-0000-000000000001','authenticated','authenticated','v10-all-five@local.invalid','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('91000000-0000-0000-0000-000000000002','authenticated','authenticated','v10-snacks@local.invalid','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('91000000-0000-0000-0000-000000000003','authenticated','authenticated','v10-dare-speaker@local.invalid','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('91000000-0000-0000-0000-000000000004','authenticated','authenticated','v10-speaker-only@local.invalid','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now()),
+  ('91000000-0000-0000-0000-000000000005','authenticated','authenticated','v10-admin@local.invalid','',now(),'{"provider":"email","providers":["email"]}','{}',now(),now());
+
+insert into public.app_users(id,role,login_id,full_name)
+values
+  ('91000000-0000-0000-0000-000000000001','promoter','v10-all-five','V10 All Five'),
+  ('91000000-0000-0000-0000-000000000002','promoter','v10-snacks','V10 Snacks Only'),
+  ('91000000-0000-0000-0000-000000000003','promoter','v10-dare-speaker','V10 Dare Speaker'),
+  ('91000000-0000-0000-0000-000000000004','promoter','v10-speaker-only','V10 Speaker Only'),
+  ('91000000-0000-0000-0000-000000000005','admin','v10-admin','V10 Local Admin');
+
+insert into public.promoters(user_id,promoter_code,home_state_id)
+select u.id,'TEST-'||u.login_id,(select id from public.states where code='UP')
+from public.app_users u where u.login_id like 'v10-%';
+
+insert into public.promoter_inventory(promoter_id,prize_id,on_hand,reserved)
+select u.id,p.id,5000,0
+from public.app_users u cross join public.prizes p
+where u.login_id='v10-all-five' and p.code in ('SNACK5','SNACK10','SHADES','RIODARE','SPEAKER');
+insert into public.promoter_inventory(promoter_id,prize_id,on_hand,reserved)
+select u.id,p.id,5000,0
+from public.app_users u cross join public.prizes p
+where u.login_id='v10-snacks' and p.code in ('SNACK5','SNACK10');
+insert into public.promoter_inventory(promoter_id,prize_id,on_hand,reserved)
+select u.id,p.id,5000,0
+from public.app_users u cross join public.prizes p
+where u.login_id='v10-dare-speaker' and p.code in ('RIODARE','SPEAKER');
+insert into public.promoter_inventory(promoter_id,prize_id,on_hand,reserved)
+select u.id,p.id,5000,0
+from public.app_users u cross join public.prizes p
+where u.login_id='v10-speaker-only' and p.code='SPEAKER';
+
+create temporary table _v10_test_results(case_name text, prize_code text, cost numeric) on commit drop;
+do $fixture$
+begin
+  if to_regclass('public.report_sales_resolved') is null then
+    execute 'create view public.report_sales_resolved as select * from public.sales';
+  end if;
+end $fixture$;
+
+do $test$
+declare
+  c public.campaigns; cfg public.prize_configs; draw record; code text; i integer;
+  avg_all numeric; avg_snacks numeric; avg_ds numeric;
+begin
+  select c0.* into strict c from public.campaigns c0 where c0.code='RSW-2026';
+  select * into strict cfg from public.prize_configs where campaign_id=c.id and state_id is null and is_active;
+
+  for i in 1..2000 loop
+    select * into strict draw from public._draw_cumulative_prize(c,cfg,'91000000-0000-0000-0000-000000000001','test-all-'||i);
+    if i=1 and current_setting('rio.distribution_version',true)<>'10' then raise exception 'Campaign dispatcher did not select Version 10'; end if;
+    select p.code into strict code from public.prizes p where p.id=draw.prize_id;
+    insert into _v10_test_results values('all-five',code,draw.unit_cost);
+  end loop;
+  select avg(cost) into avg_all from _v10_test_results where case_name='all-five';
+  if abs(avg_all-78.75)>1.25 then raise exception 'All-five average cost out of range: %',avg_all; end if;
+  if (select count(*) from _v10_test_results where case_name='all-five' and prize_code='RIODARE')=0 then
+    raise exception 'All-five stock profile did not award Rio Dare';
+  end if;
+
+  for i in 1..1000 loop
+    select * into strict draw from public._draw_cumulative_prize(c,cfg,'91000000-0000-0000-0000-000000000002','test-snacks-'||i);
+    select p.code into strict code from public.prizes p where p.id=draw.prize_id;
+    if code not in ('SNACK5','SNACK10') then raise exception 'Out-of-stock prize awarded in snack-only case: %',code; end if;
+    insert into _v10_test_results values('snacks-only',code,draw.unit_cost);
+  end loop;
+  select avg(cost) into avg_snacks from _v10_test_results where case_name='snacks-only';
+  if abs(avg_snacks-(5*65.0/90+10*25.0/90))>0.2 then raise exception 'Snack-only mix cost out of range: %',avg_snacks; end if;
+
+  for i in 1..1000 loop
+    select * into strict draw from public._draw_cumulative_prize(c,cfg,'91000000-0000-0000-0000-000000000003','test-ds-'||i);
+    select p.code into strict code from public.prizes p where p.id=draw.prize_id;
+    if code not in ('RIODARE','SPEAKER') then raise exception 'Out-of-stock prize awarded in Dare/Speaker case: %',code; end if;
+    insert into _v10_test_results values('dare-speaker',code,draw.unit_cost);
+  end loop;
+  select avg(cost) into avg_ds from _v10_test_results where case_name='dare-speaker';
+  if abs(avg_ds-78.75)>1.5 then raise exception 'Dare/Speaker target mix cost out of range: %',avg_ds; end if;
+
+  for i in 1..10 loop
+    select * into strict draw from public._draw_cumulative_prize(c,cfg,'91000000-0000-0000-0000-000000000004','test-speaker-'||i);
+    if draw.prize_id<>(select p.id from public.prizes p where p.code='SPEAKER') then raise exception 'Single-stock case awarded the wrong prize'; end if;
+  end loop;
+  if public._stock_problem(c,cfg,'91000000-0000-0000-0000-000000000002','test') is not null then
+    raise exception 'Stock-ready promoter was blocked by stock problem check';
+  end if;
+  update public.promoter_inventory set on_hand=0,reserved=0
+    where promoter_id='91000000-0000-0000-0000-000000000004';
+  if public._stock_problem(c,cfg,'91000000-0000-0000-0000-000000000004','test') is null then
+    raise exception 'Zero-stock promoter was not blocked from receiving a prize';
+  end if;
+  begin
+    perform * from public._draw_cumulative_prize(c,cfg,'91000000-0000-0000-0000-000000000004','test-empty');
+    raise exception 'Zero-stock draw unexpectedly returned a prize';
+  exception when others then
+    if sqlerrm not like 'OUT_OF_STOCK%' then raise; end if;
+  end;
+  if not exists(select 1 from public.prize_v10_allocations where promoter_id='91000000-0000-0000-0000-000000000001' and stock_mask=31) then
+    raise exception 'All-five inventory mask was not recorded';
+  end if;
+  perform set_config('request.jwt.claim.sub','91000000-0000-0000-0000-000000000005',true);
+  if (public.get_prize_v10_status(c.id)->>'target_avg_cost')::numeric<>78.75 then
+    raise exception 'V10 status RPC does not expose the expected average-cost target';
+  end if;
+  perform public.prize_distribution_report('{}'::jsonb);
+  raise notice 'PASS V10 local DB: all-five avg %, snack-only avg %, Dare/Speaker avg %, single-speaker stock gated',round(avg_all,2),round(avg_snacks,2),round(avg_ds,2);
+end $test$;
+
+rollback;

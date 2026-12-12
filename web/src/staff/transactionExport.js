@@ -1,6 +1,5 @@
 // Transactions-only workbook layout. Existing exporter behavior is preserved.
 import { transactionExcelRows } from './transactionReport.js';
-import { freezeExcelHeaders } from '../lib/freezeExcelHeaders.js';
 
 export function createTransactionWorkbook(XLSX, sheets) {
   const wb = XLSX.utils.book_new();
@@ -26,6 +25,7 @@ export function createTransactionWorkbook(XLSX, sheets) {
 
 export async function exportTransactionWorkbook(sheets, name) {
   const XLSX = await import('xlsx');
+  const { freezeExcelHeaders } = await import('../lib/freezeExcelHeaders.js');
   const wb = createTransactionWorkbook(XLSX, sheets);
   const bytes = freezeExcelHeaders(XLSX.write(wb, { bookType: 'xlsx', type: 'array' }));
   const url = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));

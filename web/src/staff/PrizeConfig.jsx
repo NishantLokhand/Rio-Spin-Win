@@ -2,8 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 import { rpc, friendly, selectAll } from '../lib/api.js';
 import { useAsync, Panel, Loading, DataTable, Field, fmt } from './ui.jsx';
-import V7Control from './V7Control.jsx';
-import V8Control from './V8Control.jsx';
 import WeekendMarketControl from './WeekendMarketControl.jsx';
 
 export default function PrizeConfig({ data }) {
@@ -130,13 +128,10 @@ export default function PrizeConfig({ data }) {
 
       <Panel title={`Campaign Default Distribution & Target Percentages — ${stateName(stateId)}`}>
         <div className="s-form">
-          {c?.code === 'RSW-2026' && <V7Control campaignId={campaign} isAdmin={data.profile.role === 'admin'} />}
-          {c?.code === 'RSW-2026' && <V8Control campaignId={campaign} isAdmin={data.profile.role === 'admin'} />}
-          {c?.code === 'RSW-2026' && <WeekendMarketControl campaignId={campaign} isAdmin={data.profile.role === 'admin'} />}
+          {c?.code === 'RSW-2026' && <WeekendMarketControl campaignId={campaign} />}
           <p className="muted" style={{ margin: '0 0 12px' }}>
-            The table below configures the <b>campaign-default allocation</b> for draws that are not covered by a special rule.
-            The statewide rule above shows the current UP and Maharashtra allocations and takes precedence for eligible users.
-            Percentages in this table must sum to exactly 100%; reference quantities correspond to the 200-spin benchmark.
+            Version 10 controls live prize selection for all Uttar Pradesh and Maharashtra markets using each promoter’s available inventory.
+            This table retains the campaign’s reference quantities and unit costs; its percentages do not override the live Version 10 mix.
           </p>
           <table className="mini cfg">
             <thead>
