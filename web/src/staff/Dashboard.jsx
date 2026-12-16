@@ -82,7 +82,7 @@ export default function Dashboard({ data, filters, setFilters, go }) {
               <p className="muted dashboard-prize-note">Actual awards in the selected filters; this total combines all rule versions.</p>
               <BarList rows={K.prizes} labelKey="short_name" valueKey="count" format={fmt.num} sub={(r) => fmt.inr(r.cost)} />
               <div className="allocation-rules">
-                <div className="allocation-rules-title">Version 10 target percentages · ₹78.75 expected cost per spin</div>
+                <div className="allocation-rules-title">Version 10 target percentages · ₹78.75 cost target per spin</div>
                 <div className="allocation-groups">
                   {V10_ALLOCATION_RULES.map((rule) => (
                     <section className="allocation-group" key={rule.label}>

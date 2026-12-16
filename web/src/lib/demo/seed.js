@@ -31,9 +31,9 @@ export function seedDb() {
   const prizes = [
     [1, 'SNACK5', '₹5 Snack', '₹5 Snack', 'standard', 5, '₹5 SNACK', 'YOU WON! 🎉', 'SNACK TIME!', 15],
     [2, 'SNACK10', '₹10 Snack', '₹10 Snack', 'standard', 10, '₹10 SNACK', 'YOU WON! 🎉', 'SNACK TIME!', 5],
-    [3, 'RIODARE', 'Rio Dare Card Game', 'Rio Dare', 'mid', 40, 'RIO DARE CARD GAME', '🔥 YOU WON RIO DARE! 🔥', 'LET THE GAMES BEGIN', 2],
-    [4, 'SHADES', 'Rio Sunglasses', 'Rio Shades', 'high', 100, 'RIO SUNGLASSES', '😎 YOU WON RIO SHADES!', 'LOOKING COOL!', 1],
-    [5, 'SPEAKER', 'Rio Mini Bluetooth Speaker', 'Speaker', 'jackpot', 200, 'RIO MINI BLUETOOTH SPEAKER', '🎵 RIO MINI BLUETOOTH SPEAKER!', 'YOU WON RIO MINI BLUETOOTH SPEAKER!', 0],
+    [3, 'RIODARE', 'Rio Dare Card Game', 'Rio Dare', 'mid', 48.30, 'RIO DARE CARD GAME', '🔥 YOU WON RIO DARE! 🔥', 'LET THE GAMES BEGIN', 2],
+    [4, 'SHADES', 'Rio Sunglasses', 'Rio Shades', 'high', 56.64, 'RIO SUNGLASSES', '😎 YOU WON RIO SHADES!', 'LOOKING COOL!', 1],
+    [5, 'SPEAKER', 'Rio Mini Bluetooth Speaker', 'Speaker', 'jackpot', 295, 'RIO MINI BLUETOOTH SPEAKER', '🎵 RIO MINI BLUETOOTH SPEAKER!', 'YOU WON RIO MINI BLUETOOTH SPEAKER!', 0],
   ].map(([n, code, name, short, tier, cost, wl, wt, ws, thr]) => ({ id: PR(n), code, name, short_name: short, tier, default_cost: cost, image_url: null,
     wheel_label: wl, win_title: wt, win_subtitle: ws, low_stock_threshold: thr, is_active: true, sort_order: n, created_at: ts, updated_at: ts }));
 
@@ -105,7 +105,7 @@ export function seedDb() {
     campaign_promoters: [],
     prize_configs: [{ id: '70000000-0000-0000-0000-000000000001', campaign_id: CAMPAIGN, state_id: null, version: 1, pool_size: 200, total_cost: 2000,
       avg_cost: 10, target_cost: 10, exceeds_target: false, override_by: null, is_active: true, notes: 'Initial RIO SPIN & WIN 2026 structure', created_by: U.admin, created_at: ts }],
-    prize_config_items: kit.map(([n, q]) => ({ config_id: '70000000-0000-0000-0000-000000000001', prize_id: PR(n), quantity: q, unit_cost: [0, 5, 10, 40, 100, 200][n], percentage: [0, 76.0, 17.0, 5.0, 1.5, 0.5][n] })),
+    prize_config_items: kit.map(([n, q]) => ({ config_id: '70000000-0000-0000-0000-000000000001', prize_id: PR(n), quantity: q, unit_cost: [0, 5, 10, 48.30, 56.64, 295][n], percentage: [0, 76.0, 17.0, 5.0, 1.5, 0.5][n] })),
     campaign_allocations: [], prize_pools: [], prize_pool_slots: [], promoter_sessions: [], sales: [], spins: [],
     promoter_inventory: inv, inventory_movements: moves, outlet_requests: [], activity_flags: [], audit_logs: [], sale_items: [],
     sale_validations: [], consumers: [], _storage: {}, _seq: 0,

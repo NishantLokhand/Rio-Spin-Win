@@ -32,9 +32,9 @@ export default function PrizeConfig({ data }) {
     const defaultDistribution = {
       SNACK5: { pct: 76.0, qty: 152, cost: 5 },
       SNACK10: { pct: 17.0, qty: 34, cost: 10 },
-      RIODARE: { pct: 5.0, qty: 10, cost: 40 },
-      SHADES: { pct: 1.5, qty: 3, cost: 100 },
-      SPEAKER: { pct: 0.5, qty: 1, cost: 200 },
+      RIODARE: { pct: 5.0, qty: 10, cost: 48.30 },
+      SHADES: { pct: 1.5, qty: 3, cost: 56.64 },
+      SPEAKER: { pct: 0.5, qty: 1, cost: 295 },
     };
 
     const base = {};
@@ -150,7 +150,7 @@ export default function PrizeConfig({ data }) {
                   <tr key={r.id}>
                     <td><b>{r.name}</b> <small className="muted">{r.tier}</small></td>
                     <td className="r">
-                      <input type="number" min="0" step="0.5" className="num" value={r.unit_cost} onChange={(e) => updateCost(r.id, e.target.value)} />
+                      <input type="number" min="0" step="0.01" className="num" value={r.unit_cost} onChange={(e) => updateCost(r.id, e.target.value)} />
                     </td>
                     <td className="r">
                       <input type="number" min="0" max="100" step="0.1" className="num" value={r.percentage} onChange={(e) => updatePct(r.id, e.target.value)} /> %
