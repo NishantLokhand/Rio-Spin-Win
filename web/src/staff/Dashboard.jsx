@@ -107,11 +107,17 @@ export default function Dashboard({ data, filters, setFilters, go }) {
                              format={fmt.num} xFormat={fmt.date} />
               ) : <div className="muted pad">No spins in range</div>}
             </Panel>
-            <Panel title="Current prize inventory (with promoters)">
-              <DataTable rows={K.stock} columns={[
+            <Panel title={K.stock_scope === 'active_non_test' ? 'Current prize inventory (active promoters)' : 'Current prize inventory (all recorded accounts)'}>
+              <p className="muted dashboard-prize-note">
+                {K.stock_scope === 'active_non_test'
+                  ? 'Active accounts only. Test and excluded accounts are omitted. On hand includes pending handovers; available is on hand minus pending.'
+                  : 'This total may include disabled and test accounts. The inventory scope update is required for active promoter totals.'}
+              </p>
+              <DataTable rows={(K.stock || []).map((row) => ({ ...row, available: Number(row.on_hand || 0) - Number(row.reserved || 0) }))} columns={[
                 { key: 'short_name', label: 'Prize' },
-                { key: 'on_hand', label: 'On hand', align: 'r', fmt: fmt.num },
-                { key: 'reserved', label: 'Awaiting handover', align: 'r', fmt: fmt.num },
+                { key: 'on_hand', label: 'On hand incl. pending', align: 'r', fmt: fmt.num },
+                { key: 'reserved', label: 'Pending handover', align: 'r', fmt: fmt.num },
+                { key: 'available', label: 'Available to award', align: 'r', fmt: fmt.num },
               ]} />
               {K.low_stock.length > 0 && (
                 <div className="lowstock">
