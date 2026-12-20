@@ -16,7 +16,7 @@ const LEVELS = [
 const V10_ALLOCATION_RULES = [
   {
     label: 'UP & Maharashtra · all five stocks available',
-    prizes: [['Rio Shades', '20%'], ['Rio Dare Cards', '20%'], ['₹5 Snacks', '55%'], ['₹10 Snacks', '5%'], ['Speakers', '0%']],
+    prizes: [['Rio Shades', '20%'], ['Rio Dare Cards', '20%'], ['₹5 Snacks', '35%'], ['₹10 Snacks', '20%'], ['Speakers', '5%']],
   },
 ];
 

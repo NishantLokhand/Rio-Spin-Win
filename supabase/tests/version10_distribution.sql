@@ -120,10 +120,16 @@ begin
   if (public.set_prize_v10_temporary_mix(c.id,true)->>'temporary_mix')::boolean is distinct from true then
     raise exception 'Admin toggle did not activate the temporary mix';
   end if;
+  if (public.get_prize_v10_status(c.id)->'all_five_mix'->>'SNACK5')::numeric<>35
+     or (public.get_prize_v10_status(c.id)->'all_five_mix'->>'SNACK10')::numeric<>20
+     or (public.get_prize_v10_status(c.id)->'all_five_mix'->>'SHADES')::numeric<>20
+     or (public.get_prize_v10_status(c.id)->'all_five_mix'->>'RIODARE')::numeric<>20
+     or (public.get_prize_v10_status(c.id)->'all_five_mix'->>'SPEAKER')::numeric<>5 then
+    raise exception 'Temporary status did not expose 35/20/20/20/5';
+  end if;
   for i in 1..1000 loop
     select * into strict draw from public._draw_cumulative_prize(c,cfg,'99000000-0000-0000-0000-000000000001','test-temp-'||i);
     select p.code into strict code from public.prizes p where p.id=draw.prize_id;
-    if code='SPEAKER' then raise exception 'Temporary mix awarded a zero-share Speaker'; end if;
     insert into _v10_test_results values('temporary',code,draw.unit_cost);
   end loop;
   select count(*) filter(where prize_code='RIODARE'),count(*) filter(where prize_code='SHADES')
@@ -132,7 +138,12 @@ begin
   if abs(temp_dare-200)>60 or abs(temp_shades-200)>60 then
     raise exception 'Temporary mix did not produce 20%% each: Dare %, Shades %',temp_dare,temp_shades;
   end if;
-  if abs(avg_temp-24.238)>1.2 then raise exception 'Temporary all-stock mix average cost out of range: %',avg_temp; end if;
+  if abs((select count(*) from _v10_test_results where case_name='temporary' and prize_code='SNACK5')-350)>60
+     or abs((select count(*) from _v10_test_results where case_name='temporary' and prize_code='SNACK10')-200)>60
+     or abs((select count(*) from _v10_test_results where case_name='temporary' and prize_code='SPEAKER')-50)>35 then
+    raise exception 'Temporary mix did not produce 35/20/20/20/5';
+  end if;
+  if abs(avg_temp-39.488)>3 then raise exception 'Temporary all-stock average cost out of range: %',avg_temp; end if;
   select total_spins,temporary_total_spins into standard_n,temp_n from public.prize_v10_allocations
     where promoter_id='99000000-0000-0000-0000-000000000001' and stock_mask=31;
   if standard_n<>2000 or temp_n<>1000 then raise exception 'Temporary counters were not isolated'; end if;

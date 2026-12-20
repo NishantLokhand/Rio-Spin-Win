@@ -46,7 +46,7 @@ export default function WeekendMarketControl({ campaignId, isAdmin = false }) {
         <p style={{ margin: '0 0 8px' }}><b>Status:</b> Active · all markets in Uttar Pradesh and Maharashtra · previous distribution routes bypassed for this campaign.</p>
         <p style={{ margin: '0 0 8px' }}>
           {status.temporary_mix
-            ? <>Temporary mix: <b>55% ₹5 snacks, 5% ₹10 snacks, 20% Rio Shades, 20% Rio Dare Cards, 0% Speakers</b>.</>
+            ? <>Temporary mix: <b>35% ₹5 snacks, 20% ₹10 snacks, 20% Rio Shades, 20% Rio Dare Cards, 5% Speakers</b>.</>
             : <>With all five prize stocks available: <b>5% ₹5 snacks, 15% ₹10 snacks, 35% Rio Shades, 30% Rio Dare Cards, 15% Speakers</b>.</>}
           The allocator targets a maximum average cost of <b>₹{Number(status.target_avg_cost).toFixed(2)} per spin</b> where the promoter’s available stocks allow it.
         </p>
