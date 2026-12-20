@@ -128,7 +128,7 @@ export default function PrizeConfig({ data }) {
 
       <Panel title={`Campaign Default Distribution & Target Percentages — ${stateName(stateId)}`}>
         <div className="s-form">
-          {c?.code === 'RSW-2026' && <WeekendMarketControl campaignId={campaign} />}
+          {c?.code === 'RSW-2026' && <WeekendMarketControl campaignId={campaign} isAdmin={data.profile.role === 'admin'} />}
           <p className="muted" style={{ margin: '0 0 12px' }}>
             Version 10 controls live prize selection for all Uttar Pradesh and Maharashtra markets using each promoter’s available inventory.
             This table retains the campaign’s reference quantities and unit costs; its percentages do not override the live Version 10 mix.

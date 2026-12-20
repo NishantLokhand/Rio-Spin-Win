@@ -16,7 +16,7 @@ const LEVELS = [
 const V10_ALLOCATION_RULES = [
   {
     label: 'UP & Maharashtra · all five stocks available',
-    prizes: [['Rio Shades', '35%'], ['Rio Dare Cards', '30%'], ['₹5 Snacks', '5%'], ['₹10 Snacks', '15%'], ['Speakers', '15%']],
+    prizes: [['Rio Shades', '20%'], ['Rio Dare Cards', '20%'], ['₹5 Snacks', '55%'], ['₹10 Snacks', '5%'], ['Speakers', '0%']],
   },
 ];
 
@@ -82,7 +82,7 @@ export default function Dashboard({ data, filters, setFilters, go }) {
               <p className="muted dashboard-prize-note">Actual awards in the selected filters; this total combines all rule versions.</p>
               <BarList rows={K.prizes} labelKey="short_name" valueKey="count" format={fmt.num} sub={(r) => fmt.inr(r.cost)} />
               <div className="allocation-rules">
-                <div className="allocation-rules-title">Version 10 target percentages · ₹78.75 cost target per spin</div>
+                <div className="allocation-rules-title">Temporary Version 10 targets when enabled · 20% Rio Dare and Shades</div>
                 <div className="allocation-groups">
                   {V10_ALLOCATION_RULES.map((rule) => (
                     <section className="allocation-group" key={rule.label}>

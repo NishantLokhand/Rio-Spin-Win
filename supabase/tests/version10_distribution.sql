@@ -55,7 +55,8 @@ end $fixture$;
 do $test$
 declare
   c public.campaigns; cfg public.prize_configs; draw record; code text; i integer;
-  avg_all numeric; avg_snacks numeric; avg_ds numeric;
+  avg_all numeric; avg_snacks numeric; avg_ds numeric; avg_temp numeric; temp_dare integer; temp_shades integer;
+  standard_n integer; temp_n integer;
 begin
   select c0.* into strict c from public.campaigns c0 where c0.code='RSW-2026';
   select * into strict cfg from public.prize_configs where campaign_id=c.id and state_id is null and is_active;
@@ -115,8 +116,37 @@ begin
   if (public.get_prize_v10_status(c.id)->>'target_avg_cost')::numeric<>78.75 then
     raise exception 'V10 status RPC does not expose the expected average-cost target';
   end if;
+  if (public.set_prize_v10_temporary_mix(c.id,true)->>'temporary_mix')::boolean is distinct from true then
+    raise exception 'Admin toggle did not activate the temporary mix';
+  end if;
+  for i in 1..1000 loop
+    select * into strict draw from public._draw_cumulative_prize(c,cfg,'91000000-0000-0000-0000-000000000001','test-temp-'||i);
+    select p.code into strict code from public.prizes p where p.id=draw.prize_id;
+    if code='SPEAKER' then raise exception 'Temporary mix awarded a zero-share Speaker'; end if;
+    insert into _v10_test_results values('temporary',code,draw.unit_cost);
+  end loop;
+  select count(*) filter(where prize_code='RIODARE'),count(*) filter(where prize_code='SHADES')
+    into temp_dare,temp_shades from _v10_test_results where case_name='temporary';
+  select avg(cost) into avg_temp from _v10_test_results where case_name='temporary';
+  if abs(temp_dare-200)>60 or abs(temp_shades-200)>60 then
+    raise exception 'Temporary mix did not produce 20%% each: Dare %, Shades %',temp_dare,temp_shades;
+  end if;
+  if abs(avg_temp-24.238)>1.2 then raise exception 'Temporary all-stock mix average cost out of range: %',avg_temp; end if;
+  select total_spins,temporary_total_spins into standard_n,temp_n from public.prize_v10_allocations
+    where promoter_id='91000000-0000-0000-0000-000000000001' and stock_mask=31;
+  if standard_n<>2000 or temp_n<>1000 then raise exception 'Temporary counters were not isolated'; end if;
+  if (public.set_prize_v10_temporary_mix(c.id,false)->>'temporary_mix')::boolean is distinct from false then
+    raise exception 'Admin toggle did not restore standard V10';
+  end if;
+  select * into strict draw from public._draw_cumulative_prize(c,cfg,'91000000-0000-0000-0000-000000000001','test-restored');
+  if current_setting('rio.distribution_mode',true) not like 'v10_endgame_stock_%' then
+    raise exception 'Rollback did not restore standard V10 route';
+  end if;
+  select total_spins,temporary_total_spins into standard_n,temp_n from public.prize_v10_allocations
+    where promoter_id='91000000-0000-0000-0000-000000000001' and stock_mask=31;
+  if standard_n<>2001 or temp_n<>1000 then raise exception 'Standard counters were not restored after rollback'; end if;
   perform public.prize_distribution_report('{}'::jsonb);
-  raise notice 'PASS V10 local DB: all-five avg %, snack-only avg %, Dare/Speaker avg %, single-speaker stock gated',round(avg_all,2),round(avg_snacks,2),round(avg_ds,2);
+  raise notice 'PASS V10 local DB: all-five avg %, snack-only avg %, Dare/Speaker avg %, temporary avg %, Dare % Shades %, rollback counters isolated',round(avg_all,2),round(avg_snacks,2),round(avg_ds,2),round(avg_temp,2),temp_dare,temp_shades;
 end $test$;
 
 rollback;
