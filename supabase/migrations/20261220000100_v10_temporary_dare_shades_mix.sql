@@ -121,7 +121,7 @@ begin
     if position(old in d)=0 then raise exception 'Prize Usage report V10 target mapping not recognized'; end if;
     d:=replace(d,old,new);
     old:=$old$when 'v10_endgame' then 'Version 10 · endgame · inventory-gated'$old$;
-    new:=$new$when 'v10_temp_mix' then 'Version 10 · temporary 20% Dare/Shades mix'
+    new:=$new$when 'v10_temp_mix' then 'Version 10 · temporary 20%% Dare/Shades mix'
           when 'v10_endgame' then 'Version 10 · endgame · inventory-gated'$new$;
     if position(old in d)=0 then raise exception 'Prize Usage report V10 label mapping not recognized'; end if;
     d:=replace(d,old,new);
