@@ -15,8 +15,16 @@ const LEVELS = [
 
 const V10_ALLOCATION_RULES = [
   {
-    label: 'UP & Maharashtra · all five stocks available',
+    label: 'Version 10.5 · all five stocks available',
+    prizes: [['Rio Shades', '30%'], ['Rio Dare Cards', '30%'], ['Speakers', '15%'], ['₹10 Snacks', '10%'], ['₹5 Snacks', '15%']],
+  },
+  {
+    label: 'Temporary V10 · all five stocks available',
     prizes: [['Rio Shades', '20%'], ['Rio Dare Cards', '20%'], ['₹5 Snacks', '35%'], ['₹10 Snacks', '20%'], ['Speakers', '5%']],
+  },
+  {
+    label: 'Standard V10 · all five stocks available',
+    prizes: [['Rio Shades', '35%'], ['Rio Dare Cards', '30%'], ['₹5 Snacks', '5%'], ['₹10 Snacks', '15%'], ['Speakers', '15%']],
   },
 ];
 
@@ -82,7 +90,7 @@ export default function Dashboard({ data, filters, setFilters, go }) {
               <p className="muted dashboard-prize-note">Actual awards in the selected filters; this total combines all rule versions.</p>
               <BarList rows={K.prizes} labelKey="short_name" valueKey="count" format={fmt.num} sub={(r) => fmt.inr(r.cost)} />
               <div className="allocation-rules">
-                <div className="allocation-rules-title">Temporary Version 10 targets when enabled · 20% Rio Dare and Shades</div>
+                <div className="allocation-rules-title">Available Version 10 distribution mixes</div>
                 <div className="allocation-groups">
                   {V10_ALLOCATION_RULES.map((rule) => (
                     <section className="allocation-group" key={rule.label}>
@@ -95,7 +103,7 @@ export default function Dashboard({ data, filters, setFilters, go }) {
                     </section>
                   ))}
                 </div>
-                <p className="muted">All UP and Maharashtra markets use Version 10. Each draw only awards prizes in that promoter’s inventory; missing prizes are excluded and remaining weights rebalance. The ₹78.75 target is achievable when the available prize mix permits it. See Reports → Prize Usage for actual results.</p>
+                <p className="muted">All UP and Maharashtra markets use the selected mode. Each draw only awards prizes in that promoter’s inventory; missing prizes are excluded and remaining weights rebalance. The ₹78.75 target is achievable when the available prize mix permits it. See Reports → Prize Usage for actual results.</p>
               </div>
             </Panel>
           </div>
