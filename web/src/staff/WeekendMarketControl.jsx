@@ -49,11 +49,13 @@ export default function WeekendMarketControl({ campaignId, isAdmin = false }) {
           ? <>Version 10.5 · <b>30% Rio Shades, 30% Rio Dare Cards, 15% Speakers, 10% ₹10 snacks, 15% ₹5 snacks</b>.</>
           : status.active_mode === 'temporary_20'
             ? <>Temporary mix · <b>35% ₹5 snacks, 20% ₹10 snacks, 20% Rio Shades, 20% Rio Dare Cards, 5% Speakers</b>.</>
-            : <>Standard V10 · <b>5% ₹5 snacks, 15% ₹10 snacks, 35% Rio Shades, 30% Rio Dare Cards, 15% Speakers</b>.</>}
-          The allocator targets a maximum average cost of <b>₹{Number(status.target_avg_cost).toFixed(2)} per spin</b> where the promoter’s available stocks allow it.
+            : <>Standard V10 · <b>5% ₹5 snacks, 5% ₹10 snacks, 30% Rio Shades, 30% Rio Dare Cards, 30% Speakers</b>.</>}
+          {status.active_mode === 'v10'
+            ? ' Standard V10 follows these weights without the ₹78.75 cost cap. Missing stocks are excluded and the remaining weights are rebalanced.'
+            : <> The allocator targets a maximum average cost of <b>₹{Number(status.target_avg_cost).toFixed(2)} per spin</b> where the promoter’s available stocks allow it.</>}
         </p>
         <p style={{ margin: '0 0 8px' }}>
-          Only prizes in the promoter’s inventory can be awarded. Missing prizes are excluded and the remaining mix is rebalanced to stay at or below the target where the available prize costs allow it. The target cannot be met when every available prize costs more than ₹78.75. Low-stock alerts are reminders and do not block spins; prize distribution requires available stock.
+          Only prizes in the promoter’s inventory can be awarded. Low-stock alerts are reminders and do not block spins; prize distribution requires available stock.
         </p>
         <p style={{ margin: 0 }}>{status.active_promoters ?? 0} active promoters · {status.promoters_with_stock ?? 0} promoters currently have eligible prize stock.</p>
         {isAdmin && <div className="row-actions" style={{ marginTop: 10 }} aria-label="Select prize distribution version">

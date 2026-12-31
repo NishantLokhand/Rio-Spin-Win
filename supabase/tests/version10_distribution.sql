@@ -57,10 +57,22 @@ do $test$
 declare
   c public.campaigns; cfg public.prize_configs; draw record; code text; i integer;
   avg_all numeric; avg_snacks numeric; avg_ds numeric; avg_temp numeric; temp_dare integer; temp_shades integer;
+  expected_all numeric; expected_snacks numeric; expected_ds numeric;
   standard_n integer; temp_n integer; v105_n integer;
 begin
   select c0.* into strict c from public.campaigns c0 where c0.code='RSW-2026';
   select * into strict cfg from public.prize_configs where campaign_id=c.id and state_id is null and is_active;
+  perform set_config('request.jwt.claim.sub','99000000-0000-0000-0000-000000000005',true);
+  perform public.set_prize_v10_distribution_mode(c.id,'v10');
+  if public.get_prize_v10_status(c.id)->'all_five_mix' <> '{"SNACK5":5,"SNACK10":5,"SHADES":30,"RIODARE":30,"SPEAKER":30}'::jsonb then
+    raise exception 'Standard V10 status does not match the requested mix';
+  end if;
+  select sum(coalesce(i.unit_cost,p.default_cost)*case p.code when 'SNACK5' then .05 when 'SNACK10' then .05 else .30 end),
+    avg(coalesce(i.unit_cost,p.default_cost)) filter(where p.code in ('SNACK5','SNACK10')),
+    avg(coalesce(i.unit_cost,p.default_cost)) filter(where p.code in ('RIODARE','SPEAKER'))
+    into expected_all,expected_snacks,expected_ds from public.prizes p
+    left join public.prize_config_items i on i.prize_id=p.id and i.config_id=cfg.id
+    where p.code in ('SNACK5','SNACK10','SHADES','RIODARE','SPEAKER');
 
   for i in 1..2000 loop
     select * into strict draw from public._draw_cumulative_prize(c,cfg,'99000000-0000-0000-0000-000000000001','test-all-'||i);
@@ -69,7 +81,12 @@ begin
     insert into _v10_test_results values('all-five',code,draw.unit_cost);
   end loop;
   select avg(cost) into avg_all from _v10_test_results where case_name='all-five';
-  if abs(avg_all-78.75)>1.25 then raise exception 'All-five average cost out of range: %',avg_all; end if;
+  if abs(avg_all-expected_all)>3 then raise exception 'All-five average cost out of range: %',avg_all; end if;
+  if exists(select 1 from (values ('SNACK5',100),('SNACK10',100),('SHADES',600),('RIODARE',600),('SPEAKER',600)) e(code,n)
+    left join _v10_test_results r on r.case_name='all-five' and r.prize_code=e.code
+    group by e.code,e.n having abs(count(r.prize_code)-e.n)>80) then
+    raise exception 'Standard V10 draws outside 5/5/30/30/30 bounds';
+  end if;
   if (select count(*) from _v10_test_results where case_name='all-five' and prize_code='RIODARE')=0 then
     raise exception 'All-five stock profile did not award Rio Dare';
   end if;
@@ -81,7 +98,7 @@ begin
     insert into _v10_test_results values('snacks-only',code,draw.unit_cost);
   end loop;
   select avg(cost) into avg_snacks from _v10_test_results where case_name='snacks-only';
-  if abs(avg_snacks-(5*65.0/90+10*25.0/90))>0.2 then raise exception 'Snack-only mix cost out of range: %',avg_snacks; end if;
+  if abs(avg_snacks-expected_snacks)>0.2 then raise exception 'Snack-only mix cost out of range: %',avg_snacks; end if;
 
   for i in 1..1000 loop
     select * into strict draw from public._draw_cumulative_prize(c,cfg,'99000000-0000-0000-0000-000000000003','test-ds-'||i);
@@ -90,7 +107,7 @@ begin
     insert into _v10_test_results values('dare-speaker',code,draw.unit_cost);
   end loop;
   select avg(cost) into avg_ds from _v10_test_results where case_name='dare-speaker';
-  if abs(avg_ds-78.75)>1.5 then raise exception 'Dare/Speaker target mix cost out of range: %',avg_ds; end if;
+  if abs(avg_ds-expected_ds)>3 then raise exception 'Dare/Speaker target mix cost out of range: %',avg_ds; end if;
 
   for i in 1..10 loop
     select * into strict draw from public._draw_cumulative_prize(c,cfg,'99000000-0000-0000-0000-000000000004','test-speaker-'||i);
@@ -144,7 +161,7 @@ begin
     raise exception 'Temporary mix did not produce 35/20/20/20/5';
   end if;
   if abs(avg_temp-39.488)>3 then raise exception 'Temporary all-stock average cost out of range: %',avg_temp; end if;
-  select total_spins,temporary_total_spins into standard_n,temp_n from public.prize_v10_allocations
+  select v10_rebalanced_total_spins,temporary_total_spins into standard_n,temp_n from public.prize_v10_allocations
     where promoter_id='99000000-0000-0000-0000-000000000001' and stock_mask=31;
   if standard_n<>2000 or temp_n<>1000 then raise exception 'Temporary counters were not isolated'; end if;
   perform public.set_prize_v10_distribution_mode(c.id,'v10_5');
@@ -165,17 +182,17 @@ begin
      or abs((select count(*) from _v10_test_results where case_name='v10.5' and prize_code='SNACK5')-150)>50 then
     raise exception 'V10.5 draw mix outside expected bounds';
   end if;
-  select total_spins,temporary_total_spins,v10_5_total_spins into standard_n,temp_n,v105_n
+  select v10_rebalanced_total_spins,temporary_total_spins,v10_5_total_spins into standard_n,temp_n,v105_n
     from public.prize_v10_allocations where promoter_id='99000000-0000-0000-0000-000000000001' and stock_mask=31;
   if standard_n<>2000 or temp_n<>1000 or v105_n<>1000 then raise exception 'V10.5 counters were not isolated'; end if;
   if (public.set_prize_v10_temporary_mix(c.id,false)->>'temporary_mix')::boolean is distinct from false then
     raise exception 'Admin toggle did not restore standard V10';
   end if;
   select * into strict draw from public._draw_cumulative_prize(c,cfg,'99000000-0000-0000-0000-000000000001','test-restored');
-  if current_setting('rio.distribution_mode',true) not like 'v10_endgame_stock_%' then
+  if current_setting('rio.distribution_mode',true) not like 'v10_rebalanced_stock_%' then
     raise exception 'Rollback did not restore standard V10 route';
   end if;
-  select total_spins,temporary_total_spins into standard_n,temp_n from public.prize_v10_allocations
+  select v10_rebalanced_total_spins,temporary_total_spins into standard_n,temp_n from public.prize_v10_allocations
     where promoter_id='99000000-0000-0000-0000-000000000001' and stock_mask=31;
   if standard_n<>2001 or temp_n<>1000 then raise exception 'Standard counters were not restored after rollback'; end if;
   perform public.prize_distribution_report('{}'::jsonb);

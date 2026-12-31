@@ -24,7 +24,7 @@ const V10_ALLOCATION_RULES = [
   },
   {
     label: 'Standard V10 · all five stocks available',
-    prizes: [['Rio Shades', '35%'], ['Rio Dare Cards', '30%'], ['₹5 Snacks', '5%'], ['₹10 Snacks', '15%'], ['Speakers', '15%']],
+    prizes: [['Rio Shades', '30%'], ['Rio Dare Cards', '30%'], ['Speakers', '30%'], ['₹5 Snacks', '5%'], ['₹10 Snacks', '5%']],
   },
 ];
 
@@ -103,7 +103,7 @@ export default function Dashboard({ data, filters, setFilters, go }) {
                     </section>
                   ))}
                 </div>
-                <p className="muted">All UP and Maharashtra markets use the selected mode. Each draw only awards prizes in that promoter’s inventory; missing prizes are excluded and remaining weights rebalance. The ₹78.75 target is achievable when the available prize mix permits it. See Reports → Prize Usage for actual results.</p>
+                <p className="muted">All UP and Maharashtra markets use the selected mode. Missing prizes are excluded and remaining weights rebalance. Standard V10 uses the listed weights without the ₹78.75 cost cap. See Reports → Prize Usage for actual results.</p>
               </div>
             </Panel>
           </div>
